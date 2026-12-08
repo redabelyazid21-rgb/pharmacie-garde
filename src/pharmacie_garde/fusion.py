@@ -63,6 +63,7 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
     official_records = [
         record for record in records
         if record.official
+        and record.republish_allowed
         and record.official_evidence
         and record.reviewed_by
         and record.permission_evidence_url
@@ -97,6 +98,12 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
     for record in records:
         if record.official or (record.city_slug, record.canonical_key) in official_keys:
             continue
+        if not record.republish_allowed:
+            continue
+        if not record.permission_evidence_url or not record.permission_evidence_url.startswith("https://"):
+            continue
+        if not record.source_url.startswith("https://"):
+            continue
         if record.city_slug not in CITY_NAMES:
             continue
         windows[(
@@ -113,9 +120,9 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
                 for record in group if record.source_domain.strip()
             }))
             lineages = tuple(sorted({
-                (record.lineage_group or record.source_domain).strip().casefold()
+                record.lineage_group.strip().casefold()
                 for record in group
-                if (record.lineage_group or record.source_domain).strip()
+                if record.lineage_group and record.lineage_group.strip()
             }))
             # A mirror of the same upstream schedule is only one independent vote.
             if len(domains) < 2 or len(lineages) < 2:

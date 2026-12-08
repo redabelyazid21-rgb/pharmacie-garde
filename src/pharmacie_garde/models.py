@@ -177,6 +177,7 @@ class CollectedRecord:
     source_domain: str
     source_url: str
     source_record_id: str
+    republish_allowed: bool = False
     permission_evidence_url: str | None = None
     phone: str | None = None
     address: str | None = None

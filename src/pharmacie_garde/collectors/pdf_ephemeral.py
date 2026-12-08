@@ -94,10 +94,11 @@ def _records_from_text(
             source_domain=source.domain,
             source_url=source_url,
             source_record_id=record_id,
-            permission_evidence_url=None,
+            republish_allowed=source.republish_allowed,
+            permission_evidence_url=source.permission_evidence_url,
             phone=phone,
             source_name=source.source_name or source.domain,
-            lineage_group=source.lineage_group or source.domain,
+            lineage_group=source.lineage_group,
         ))
 
     if not output:
@@ -187,6 +188,8 @@ class EphemeralPDFCollector:
                     collector="pdf",
                     url=f"ephemeral://sha256/{digest}",
                     enabled=True,
+                    republish_allowed=False,
+                    permission_evidence_url=None,
                     extraction_mode="factual_synthesis",
                     lineage_group="local.raw_inbox",
                     source_name="Ephemeral local PDF",
@@ -237,9 +240,11 @@ class EphemeralPDFCollector:
                         collector="pdf",
                         url=url,
                         enabled=True,
+                        republish_allowed=source.republish_allowed,
+                        permission_evidence_url=source.permission_evidence_url,
                         extraction_mode="factual_synthesis",
                         pdf_urls=(url,),
-                        lineage_group=source.lineage_group or source.domain,
+                        lineage_group=source.lineage_group,
                         source_name=source.source_name or source.domain,
                     )
                     output.extend(self._read(path, pdf_source, today, url))

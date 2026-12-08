@@ -34,6 +34,8 @@ class SourceConfig:
     collector: str
     url: str
     enabled: bool
+    republish_allowed: bool = False
+    permission_evidence_url: str | None = None
     extraction_mode: str = "factual_synthesis"
     pdf_urls: tuple[str, ...] = ()
     lineage_group: str | None = None
@@ -273,11 +275,12 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
             source_domain=source.domain,
             source_url=source.url,
             source_record_id=record_id,
-            permission_evidence_url=None,
+            republish_allowed=source.republish_allowed,
+            permission_evidence_url=source.permission_evidence_url,
             phone=phone,
             address=(address or "").strip() or None,
             source_name=source.source_name or source.domain,
-            lineage_group=source.lineage_group or source.domain,
+            lineage_group=source.lineage_group,
         ))
 
     # Semantic cards: relay, aggregator and business-directory layouts.

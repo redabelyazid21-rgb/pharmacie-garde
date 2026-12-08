@@ -24,7 +24,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "pharmaciedegarde-tanger.com",
-      "lineage_group": "pharmaciedegarde-tanger.com"
+      "lineage_group": "pharmaciedegarde-tanger.com",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "pharmap-tanger",
@@ -36,7 +38,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "pharmap.ma",
-      "lineage_group": "pharmap.ma"
+      "lineage_group": "pharmap.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "aidoctor-tanger",
@@ -48,7 +52,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "aidoctor.ma",
-      "lineage_group": "aidoctor.ma"
+      "lineage_group": "aidoctor.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "sahha-tanger-duty",
@@ -60,7 +66,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "sahha.ma",
-      "lineage_group": "sahha.ma"
+      "lineage_group": "sahha.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "garde24-tanger",
@@ -72,7 +80,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "garde24.ma",
-      "lineage_group": "garde24.ma"
+      "lineage_group": "garde24.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "telecontact-tanger-duty",
@@ -84,7 +94,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "telecontact.ma",
-      "lineage_group": "telecontact.ma"
+      "lineage_group": "telecontact.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "pharmacie-en-permanence-tanger",
@@ -96,7 +108,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "pharmacieenpermanence.ma",
-      "lineage_group": "pharmacieenpermanence.ma"
+      "lineage_group": "pharmacieenpermanence.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "journaldetanger-weekly-pdf",
@@ -109,7 +123,9 @@
       "pdf_urls": [],
       "source_name": "lejournaldetanger.com",
       "lineage_group": "lejournaldetanger.com",
-      "notes": "Disabled until a current dated issue with a specific PDF URL is available."
+      "notes": "Disabled until a current dated issue with a specific PDF URL is available.",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "pharmap-assilah",
@@ -121,7 +137,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "pharmap.ma",
-      "lineage_group": "pharmap.ma"
+      "lineage_group": "pharmap.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "aidoctor-assilah",
@@ -133,7 +151,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "aidoctor.ma",
-      "lineage_group": "aidoctor.ma"
+      "lineage_group": "aidoctor.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "sahha-assilah",
@@ -145,7 +165,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "sahha.ma",
-      "lineage_group": "sahha.ma"
+      "lineage_group": "sahha.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     },
     {
       "source_id": "garde24-assilah",
@@ -157,7 +179,9 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "garde24.ma",
-      "lineage_group": "garde24.ma"
+      "lineage_group": "garde24.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null
     }
   ],
   "policy": {
@@ -175,6 +199,8 @@
     "pdf_retention": "ephemeral_extract_and_purge",
     "pdf_max_bytes": 8000000,
     "pdf_max_pages": 60,
-    "official_override_requires_human_review": true
+    "official_override_requires_human_review": true,
+    "publish_requires_reuse_permission": true,
+    "reject_sources_without_reuse_evidence": true
   }
 }

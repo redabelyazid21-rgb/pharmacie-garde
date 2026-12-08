@@ -33,6 +33,12 @@ def _load_config():
             collector=item["collector"],
             url=item["url"],
             enabled=bool(item.get("enabled", False)),
+            republish_allowed=bool(item.get("republish_allowed", False)),
+            permission_evidence_url=item.get("permission_evidence_url"),
+            extraction_mode=item.get("extraction_mode", "factual_synthesis"),
+            pdf_urls=tuple(item.get("pdf_urls", [])),
+            lineage_group=item.get("lineage_group"),
+            source_name=item.get("source_name", item["domain"]),
         )
         for item in value.get("sources", [])
     ]

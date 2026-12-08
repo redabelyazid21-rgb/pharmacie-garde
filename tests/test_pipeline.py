@@ -23,7 +23,7 @@ TZ = ZoneInfo(TIMEZONE)
 GENERATED = "2026-12-08T10:00:00+01:00"
 
 
-def source(source_id: str, domain: str, collector: str) -> SourceConfig:
+def source(source_id: str, domain: str, collector: str, reuse: bool = True, lineage_group: str | None = None) -> SourceConfig:
     return SourceConfig(
         source_id=source_id,
         domain=domain,
@@ -31,8 +31,10 @@ def source(source_id: str, domain: str, collector: str) -> SourceConfig:
         collector=collector,
         url=f"https://{domain}/pharmacies",
         enabled=True,
+        republish_allowed=reuse,
+        permission_evidence_url="https://rights.example/permission" if reuse else None,
         extraction_mode="factual_synthesis",
-        lineage_group=domain,
+        lineage_group=lineage_group or domain,
         source_name=domain,
     )
 
@@ -106,8 +108,8 @@ class FusionTests(unittest.TestCase):
         self.assertEqual(continuous.address, "118 boulevard Mohammed V, Tanger")
 
     def test_unpermitted_web_sources_never_enter_the_public_feed(self):
-        records = parse_fixture("24h_source.html", source("a", "a.example", "tanger_24h"))
-        records += parse_fixture("24h_source.html", source("b", "b.example", "tanger_24h"))
+        records = parse_fixture("24h_source.html", source("a", "a.example", "tanger_24h", reuse=False))
+        records += parse_fixture("24h_source.html", source("b", "b.example", "tanger_24h", reuse=False))
         self.assertEqual(fuse_records(records), [])
 
     def test_conflicting_contacts_are_suppressed_not_chosen(self):
@@ -136,6 +138,7 @@ class FusionTests(unittest.TestCase):
             source_domain="official.circular",
             source_url="https://authority.example/circular/123",
             source_record_id="record-123",
+            republish_allowed=True,
             permission_evidence_url="https://authority.example/reuse",
             official=True,
             official_evidence="Circular no. 123",
@@ -312,7 +315,7 @@ class BootstrapAndOverrideTests(unittest.TestCase):
 
 
 class AtomicSourceConfigurationTests(unittest.TestCase):
-    def test_source_registry_uses_factual_synthesis_without_republish_switch(self):
+    def test_source_registry_keeps_external_publication_disabled_until_rights_are_proven(self):
         value = json.loads((ROOT.parent / "config" / "sources.json").read_text(encoding="utf-8"))
         self.assertEqual(value["policy"]["extraction_mode"], "factual_synthesis")
         self.assertEqual(
@@ -321,8 +324,27 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
         )
         self.assertTrue(value["sources"])
         self.assertTrue(all(item["extraction_mode"] == "factual_synthesis" for item in value["sources"]))
-        self.assertTrue(all("republish_allowed" not in item for item in value["sources"]))
+        self.assertTrue(all(item["republish_allowed"] is False for item in value["sources"]))
+        self.assertTrue(all(item["permission_evidence_url"] is None for item in value["sources"]))
+        self.assertTrue(value["policy"]["publish_requires_reuse_permission"])
         self.assertTrue(any(item["domain"] == "pharmap.ma" and item["city_slug"] == "assilah" for item in value["sources"]))
+
+    def test_two_domains_with_one_upstream_lineage_are_not_independent(self):
+        records = parse_fixture("24h_source.html", source("mirror-a", "a.example", "tanger_24h", lineage_group="same-syndicat-feed"))
+        records += parse_fixture("duplicate_source.html", source("mirror-b", "b.example", "tanger_24h", lineage_group="same-syndicat-feed"))
+        self.assertEqual(fuse_records(records), [])
+
+    def test_source_config_loader_preserves_lineage_and_pdf_configuration(self):
+        from pharmacie_garde.cli import _load_config
+        _, loaded = _load_config()
+        journal = next(item for item in loaded if item.source_id == "journaldetanger-weekly-pdf")
+        self.assertEqual(journal.collector, "pdf")
+        self.assertEqual(journal.extraction_mode, "factual_synthesis")
+        self.assertEqual(journal.source_name, "lejournaldetanger.com")
+        self.assertEqual(journal.lineage_group, "lejournaldetanger.com")
+        self.assertIsInstance(journal.pdf_urls, tuple)
+        self.assertFalse(journal.republish_allowed)
+        self.assertIsNone(journal.permission_evidence_url)
 
     def test_abbreviated_french_date_is_recognized(self):
         from pharmacie_garde.collectors.base import parse_schedule_date
