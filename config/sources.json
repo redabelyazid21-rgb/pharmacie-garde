@@ -1,0 +1,60 @@
+{
+  "version": "1",
+  "timezone": "Africa/Casablanca",
+  "cities": {
+    "tanger": {"display_name": "Tanger", "min_entries": 5, "enabled": true},
+    "assilah": {"display_name": "Assilah", "min_entries": 0, "enabled": true}
+  },
+  "sources": [
+    {
+      "source_id": "tanger-duty-relay",
+      "domain": "pharmaciedegarde-tanger.com",
+      "city_slug": "tanger",
+      "collector": "tanger_24h",
+      "url": "https://pharmaciedegarde-tanger.com/",
+      "enabled": true,
+      "republish_allowed": false,
+      "permission_evidence_url": null,
+      "rights_note": "Independent relay says its schedules are based on the Tanger pharmacists' union; terms request contacting the site for reuse clarification. Not an official source."
+    },
+    {
+      "source_id": "telecontact-tanger-duty",
+      "domain": "telecontact.ma",
+      "city_slug": "tanger",
+      "collector": "tanger_24h",
+      "url": "https://www.telecontact.ma/pharmacie-de-garde-zone/tanger/tanger.html",
+      "enabled": true,
+      "republish_allowed": false,
+      "permission_evidence_url": null,
+      "rights_note": "Public directory page. Automated access/republication permission has not been confirmed."
+    },
+    {
+      "source_id": "sahha-tanger-duty",
+      "domain": "sahha.ma",
+      "city_slug": "tanger",
+      "collector": "tanger_day",
+      "url": "https://sahha.ma/pharmacie-de-garde/tanger",
+      "enabled": true,
+      "republish_allowed": false,
+      "permission_evidence_url": null,
+      "rights_note": "Public aggregator page. Automated access/republication permission has not been confirmed."
+    },
+    {
+      "source_id": "pharmacie-en-permanence-tanger",
+      "domain": "pharmacieenpermanence.ma",
+      "city_slug": "tanger",
+      "collector": "tanger_day",
+      "url": "https://tanger.pharmacieenpermanence.ma/",
+      "enabled": true,
+      "republish_allowed": false,
+      "permission_evidence_url": null,
+      "rights_note": "Public directory page. Automated access/republication permission has not been confirmed."
+    }
+  ],
+  "policy": {
+    "minimum_independent_web_sources": 2,
+    "publish_web_only_when_all_sources_have_reuse_permission": true,
+    "official_override_requires_human_review": true,
+    "never_treat_secondary_relay_as_official": true
+  }
+}

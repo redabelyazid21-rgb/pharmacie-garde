@@ -1,0 +1,31 @@
+{
+  "cities": {
+    "assilah": {
+      "city_slug": "assilah",
+      "date": "2026-12-08",
+      "display_name": "Assilah",
+      "entries": [],
+      "source_tier": null,
+      "status": "unavailable",
+      "unavailable_reason": "No current Assilah schedule source is configured or verified.",
+      "verified_at": null
+    },
+    "tanger": {
+      "city_slug": "tanger",
+      "date": "2026-12-08",
+      "display_name": "Tanger",
+      "entries": [],
+      "source_tier": null,
+      "status": "unavailable",
+      "unavailable_reason": "Initial feed shell: waiting for current permitted and corroborated schedule data.",
+      "verified_at": null
+    }
+  },
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T21:51:56.272571+01:00",
+  "schema_version": "1.0.0",
+  "service_notice": "Call the pharmacy before travelling, especially at night. A duty listing is not real-time confirmation of opening or medicine stock.",
+  "source_tier": null,
+  "timezone": "Africa/Casablanca",
+  "verified_at": null
+}

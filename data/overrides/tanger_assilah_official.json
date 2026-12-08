@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "enabled": false,
+  "source_code": null,
+  "source_name": null,
+  "publisher": null,
+  "circular_reference": null,
+  "evidence_url": null,
+  "reuse_permission_confirmed": false,
+  "reuse_terms_evidence_url": null,
+  "reviewed_by": null,
+  "verified_at": null,
+  "date": null,
+  "timezone": "Africa/Casablanca",
+  "entries": [],
+  "note": "Empty disabled template. Activate only after a primary official circular, human review and documented reuse permission are available."
+}

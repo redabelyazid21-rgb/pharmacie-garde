@@ -1,0 +1,14 @@
+{
+  "city_status": {
+    "assilah": "unavailable",
+    "tanger": "unavailable"
+  },
+  "date": "2026-12-08",
+  "generated_at": "2026-12-08T21:51:56.272571+01:00",
+  "latest_file": "latest.json",
+  "schema_version": "1.0.0",
+  "sha256": "d8f37ce03b0758f34e81276b591335b58429dba6323c250216315605f668d209",
+  "size_bytes": 1008,
+  "source_ids": [],
+  "status": "unavailable"
+}

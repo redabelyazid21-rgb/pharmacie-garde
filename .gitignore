@@ -1,0 +1,29 @@
+# Raw source material is strictly local and must never enter this public repository.
+raw_inbox/
+raw_inbox/**
+**/raw_inbox/**
+
+# Raw documents and scans (any path/case).
+*.pdf
+*.PDF
+*.jpg
+*.JPG
+*.jpeg
+*.JPEG
+*.png
+*.PNG
+
+# Python/build/editor artefacts.
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
