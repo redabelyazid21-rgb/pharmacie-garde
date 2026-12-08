@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 DutyType = Literal["day", "night", "24h", "weekend", "holiday"]
-SourceTier = Literal["official_override", "cross_verified_web"]
+SourceTier = Literal["official_override", "multi_source_synthesis"]
 FeedStatus = Literal["available", "unavailable"]
 TIMEZONE = "Africa/Casablanca"
 SCHEMA_VERSION = "1.0.0"
@@ -29,10 +29,12 @@ class DutyEntry:
     official_evidence: str | None = None
     reviewed_by: str | None = None
     contact_warnings: tuple[str, ...] = ()
+    sources: tuple[str, ...] = ()
+    lineage_groups: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
-        for key in ("corroborated_by", "source_ids", "source_urls", "source_record_ids", "contact_warnings"):
+        for key in ("corroborated_by", "source_ids", "source_urls", "source_record_ids", "contact_warnings", "sources", "lineage_groups"):
             result[key] = list(result[key])
         return result
 
@@ -43,7 +45,7 @@ class DutyEntry:
         if unknown:
             raise ValueError(f"unknown DutyEntry fields: {sorted(unknown)}")
         copied = dict(value)
-        for key in ("corroborated_by", "source_ids", "source_urls", "source_record_ids", "contact_warnings"):
+        for key in ("corroborated_by", "source_ids", "source_urls", "source_record_ids", "contact_warnings", "sources", "lineage_groups"):
             if key in copied:
                 copied[key] = tuple(copied[key])
         return cls(**copied)
@@ -175,10 +177,11 @@ class CollectedRecord:
     source_domain: str
     source_url: str
     source_record_id: str
-    republish_allowed: bool
-    permission_evidence_url: str | None
+    permission_evidence_url: str | None = None
     phone: str | None = None
     address: str | None = None
     official: bool = False
     official_evidence: str | None = None
     reviewed_by: str | None = None
+    source_name: str | None = None
+    lineage_group: str | None = None

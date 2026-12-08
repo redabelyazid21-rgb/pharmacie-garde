@@ -2,14 +2,14 @@ from __future__ import annotations
 
 import hashlib
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
 from pharmacie_garde.models import FeedDocument, SCHEMA_VERSION, TIMEZONE
 from pharmacie_garde.normalize import normalize_phone
 
 TZ = ZoneInfo(TIMEZONE)
-ALLOWED_TIERS = {"official_override", "cross_verified_web"}
+ALLOWED_TIERS = {"official_override", "multi_source_synthesis"}
 ALLOWED_TYPES = {"day", "night", "24h", "weekend", "holiday"}
 REQUIRED_CITIES = {"tanger", "assilah"}
 
@@ -44,6 +44,8 @@ def validate_document(document: FeedDocument, expected_date: date, minimum_tange
         )
     if document.verified_at is not None:
         top_verified = _aware(document.verified_at, "verified_at")
+        if top_verified.utcoffset() != timedelta(0):
+            raise ValueError("top-level verified_at must be UTC")
         if top_verified.astimezone(TZ).date() != expected_date:
             raise ValueError("top-level verified_at must be from today's Morocco-local date")
     if "Call the pharmacy before travelling" not in document.service_notice:
@@ -74,6 +76,8 @@ def validate_document(document: FeedDocument, expected_date: date, minimum_tange
         if city.verified_at is None:
             raise ValueError(f"available city {city_slug} needs verified_at")
         city_verified = _aware(city.verified_at, "city.verified_at")
+        if city_verified.utcoffset() != timedelta(0):
+            raise ValueError(f"city verified_at for {city_slug} must be UTC")
         if city_verified.astimezone(TZ).date() != expected_date:
             raise ValueError(f"city verified_at for {city_slug} must be from today's Morocco-local date")
 
@@ -92,15 +96,19 @@ def validate_document(document: FeedDocument, expected_date: date, minimum_tange
             verified = _aware(entry.verified_at, "verified_at")
             if end <= start:
                 raise ValueError("duty end must be after duty start")
+            if verified.utcoffset() != timedelta(0):
+                raise ValueError("record verified_at must be UTC")
             if verified.astimezone(TZ).date() != expected_date:
                 raise ValueError("record verified_at must be from today's Morocco-local date")
-            if not entry.source_ids or not entry.source_urls or not entry.source_record_ids:
-                raise ValueError("source identifiers, URLs and source record IDs are mandatory")
-            if any(not url.startswith("https://") for url in entry.source_urls):
-                raise ValueError("all source URLs must use HTTPS")
-            if entry.source_tier == "cross_verified_web":
+            if not entry.source_ids or not entry.source_urls or not entry.source_record_ids or not entry.sources:
+                raise ValueError("source identifiers, URLs, source names and record IDs are mandatory")
+            if any(not (url.startswith("https://") or url.startswith("ephemeral://sha256/")) for url in entry.source_urls):
+                raise ValueError("source URLs must be HTTPS or an ephemeral content-hash reference")
+            if entry.source_tier == "multi_source_synthesis":
                 if len(set(entry.corroborated_by)) < 2 or len(set(entry.source_ids)) < 2:
-                    raise ValueError("cross_verified_web requires two distinct sources/domains")
+                    raise ValueError("multi_source_synthesis requires two distinct source domains")
+                if len(set(entry.lineage_groups)) < 2:
+                    raise ValueError("multi_source_synthesis requires two independent lineage groups")
             if entry.source_tier == "official_override":
                 if not entry.official_evidence or not entry.reviewed_by:
                     raise ValueError("official_override requires circular evidence and reviewer")

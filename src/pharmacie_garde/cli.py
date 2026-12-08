@@ -7,10 +7,8 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from pharmacie_garde.collectors.base import SourceConfig
+from pharmacie_garde.collectors.base import BaseCollector, SourceConfig
 from pharmacie_garde.collectors.official_override import load_official_override
-from pharmacie_garde.collectors.tanger_24h import Tanger24hCollector
-from pharmacie_garde.collectors.tanger_day import TangerDayCollector
 from pharmacie_garde.fusion import build_document, fuse_records
 from pharmacie_garde.models import CityFeed, FeedDocument, TIMEZONE
 from pharmacie_garde.publisher import publish_bootstrap, publish_document, verify_published_files
@@ -35,8 +33,6 @@ def _load_config():
             collector=item["collector"],
             url=item["url"],
             enabled=bool(item.get("enabled", False)),
-            republish_allowed=bool(item.get("republish_allowed", False)),
-            permission_evidence_url=item.get("permission_evidence_url"),
         )
         for item in value.get("sources", [])
     ]
@@ -85,8 +81,13 @@ def sync() -> int:
     config, sources = _load_config()
     records = []
     # Every collector handles its own source failures; one bad page never cancels peers.
-    records.extend(Tanger24hCollector(sources).collect(today))
-    records.extend(TangerDayCollector(sources).collect(today))
+    html_sources = [
+        source for source in sources
+        if source.collector != "pdf" and source.extraction_mode == "factual_synthesis"
+    ]
+    records.extend(BaseCollector(html_sources).collect(today))
+    from pharmacie_garde.collectors.pdf_ephemeral import EphemeralPDFCollector
+    records.extend(EphemeralPDFCollector(sources, ROOT / "raw_inbox").collect(today))
     try:
         records.extend(load_official_override(
             ROOT / "data" / "overrides" / "tanger_assilah_official.json",
@@ -99,7 +100,7 @@ def sync() -> int:
     reasons = {}
     if not entries:
         reasons["tanger"] = (
-            "No current records met the minimum two-source, source-permission and evidence requirements. "
+            "No current records met the minimum two-source factual-consensus and evidence requirements. "
             "The previous published feed was preserved."
         )
     document = build_document(entries, today.isoformat(), now.isoformat(), reasons)
@@ -118,10 +119,12 @@ def sync() -> int:
         return 0
 
     LOG.info(
-        "published date=%s tanger=%s assilah=%s sha256=%s",
+        "published date=%s tanger=%s assilah=%s duty_types=%s source_tier=%s sha256=%s",
         document.date,
         len(document.cities["tanger"].entries),
         len(document.cities["assilah"].entries),
+        sorted({entry.duty_type for entry in document.cities["tanger"].entries}),
+        document.cities["tanger"].source_tier,
         manifest.sha256,
     )
     return 0

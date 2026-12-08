@@ -2,59 +2,179 @@
   "version": "1",
   "timezone": "Africa/Casablanca",
   "cities": {
-    "tanger": {"display_name": "Tanger", "min_entries": 5, "enabled": true},
-    "assilah": {"display_name": "Assilah", "min_entries": 0, "enabled": true}
+    "tanger": {
+      "display_name": "Tanger",
+      "min_entries": 5,
+      "enabled": true
+    },
+    "assilah": {
+      "display_name": "Assilah",
+      "min_entries": 0,
+      "enabled": true
+    }
   },
   "sources": [
     {
       "source_id": "tanger-duty-relay",
       "domain": "pharmaciedegarde-tanger.com",
       "city_slug": "tanger",
-      "collector": "tanger_24h",
+      "collector": "html",
       "url": "https://pharmaciedegarde-tanger.com/",
       "enabled": true,
-      "republish_allowed": false,
-      "permission_evidence_url": null,
-      "rights_note": "Independent relay says its schedules are based on the Tanger pharmacists' union; terms request contacting the site for reuse clarification. Not an official source."
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "pharmaciedegarde-tanger.com",
+      "lineage_group": "pharmaciedegarde-tanger.com"
     },
     {
-      "source_id": "telecontact-tanger-duty",
-      "domain": "telecontact.ma",
+      "source_id": "pharmap-tanger",
+      "domain": "pharmap.ma",
       "city_slug": "tanger",
-      "collector": "tanger_24h",
-      "url": "https://www.telecontact.ma/pharmacie-de-garde-zone/tanger/tanger.html",
+      "collector": "html",
+      "url": "https://pharmap.ma/tanger",
       "enabled": true,
-      "republish_allowed": false,
-      "permission_evidence_url": null,
-      "rights_note": "Public directory page. Automated access/republication permission has not been confirmed."
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "pharmap.ma",
+      "lineage_group": "pharmap.ma"
+    },
+    {
+      "source_id": "aidoctor-tanger",
+      "domain": "aidoctor.ma",
+      "city_slug": "tanger",
+      "collector": "html",
+      "url": "https://aidoctor.ma/pharmacie-de-garde/tanger",
+      "enabled": true,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "aidoctor.ma",
+      "lineage_group": "aidoctor.ma"
     },
     {
       "source_id": "sahha-tanger-duty",
       "domain": "sahha.ma",
       "city_slug": "tanger",
-      "collector": "tanger_day",
-      "url": "https://sahha.ma/pharmacie-de-garde/tanger",
+      "collector": "html",
+      "url": "https://sahha.ma/pharmacie-de-garde/tanger/",
       "enabled": true,
-      "republish_allowed": false,
-      "permission_evidence_url": null,
-      "rights_note": "Public aggregator page. Automated access/republication permission has not been confirmed."
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "sahha.ma",
+      "lineage_group": "sahha.ma"
+    },
+    {
+      "source_id": "garde24-tanger",
+      "domain": "garde24.ma",
+      "city_slug": "tanger",
+      "collector": "html",
+      "url": "https://garde24.ma/fr/pharmacie-de-garde/tanger",
+      "enabled": true,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "garde24.ma",
+      "lineage_group": "garde24.ma"
+    },
+    {
+      "source_id": "telecontact-tanger-duty",
+      "domain": "telecontact.ma",
+      "city_slug": "tanger",
+      "collector": "html",
+      "url": "https://www.telecontact.ma/pharmacie-de-garde-zone/tanger/tanger.html",
+      "enabled": true,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "telecontact.ma",
+      "lineage_group": "telecontact.ma"
     },
     {
       "source_id": "pharmacie-en-permanence-tanger",
       "domain": "pharmacieenpermanence.ma",
       "city_slug": "tanger",
-      "collector": "tanger_day",
+      "collector": "html",
       "url": "https://tanger.pharmacieenpermanence.ma/",
       "enabled": true,
-      "republish_allowed": false,
-      "permission_evidence_url": null,
-      "rights_note": "Public directory page. Automated access/republication permission has not been confirmed."
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "pharmacieenpermanence.ma",
+      "lineage_group": "pharmacieenpermanence.ma"
+    },
+    {
+      "source_id": "journaldetanger-weekly-pdf",
+      "domain": "lejournaldetanger.com",
+      "city_slug": "tanger",
+      "collector": "pdf",
+      "url": "https://www.lejournaldetanger.com/",
+      "enabled": false,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "lejournaldetanger.com",
+      "lineage_group": "lejournaldetanger.com",
+      "notes": "Disabled until a current dated issue with a specific PDF URL is available."
+    },
+    {
+      "source_id": "pharmap-assilah",
+      "domain": "pharmap.ma",
+      "city_slug": "assilah",
+      "collector": "html",
+      "url": "https://pharmap.ma/asilah",
+      "enabled": true,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "pharmap.ma",
+      "lineage_group": "pharmap.ma"
+    },
+    {
+      "source_id": "aidoctor-assilah",
+      "domain": "aidoctor.ma",
+      "city_slug": "assilah",
+      "collector": "html",
+      "url": "https://aidoctor.ma/pharmacie-de-garde/assilah",
+      "enabled": true,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "aidoctor.ma",
+      "lineage_group": "aidoctor.ma"
+    },
+    {
+      "source_id": "sahha-assilah",
+      "domain": "sahha.ma",
+      "city_slug": "assilah",
+      "collector": "html",
+      "url": "https://sahha.ma/pharmacie-de-garde/asilah/",
+      "enabled": true,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "sahha.ma",
+      "lineage_group": "sahha.ma"
+    },
+    {
+      "source_id": "garde24-assilah",
+      "domain": "garde24.ma",
+      "city_slug": "assilah",
+      "collector": "html",
+      "url": "https://garde24.ma/fr/pharmacie-de-garde/asilah",
+      "enabled": true,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "garde24.ma",
+      "lineage_group": "garde24.ma"
     }
   ],
   "policy": {
+    "extraction_mode": "factual_synthesis",
+    "atomic_fields": [
+      "name",
+      "phone",
+      "duty_type",
+      "city",
+      "duty_date"
+    ],
     "minimum_independent_web_sources": 2,
-    "publish_web_only_when_all_sources_have_reuse_permission": true,
-    "official_override_requires_human_review": true,
-    "never_treat_secondary_relay_as_official": true
+    "reject_stale_sources_individually": true,
+    "publish_only_cross_source_consensus": true,
+    "pdf_retention": "ephemeral_extract_and_purge",
+    "pdf_max_bytes": 8000000,
+    "pdf_max_pages": 60,
+    "official_override_requires_human_review": true
   }
 }

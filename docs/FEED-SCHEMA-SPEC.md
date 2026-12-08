@@ -1,34 +1,36 @@
-# Duty Feed Schema Specification v1.0.0
+# Duty Feed Schema Specification v1.1
 
 ## Purpose and compatibility
 
-This contract is intended for the read-only consumer in PharmaDwa Phase 4.4C. It uses the same city slugs, duty types, IANA timezone and provenance-first rules. It is a public, static JSON feed; no runtime API is required.
+This is the static JSON contract intended for the read-only PharmaDwa Phase 4.4C consumer.
 
 - Schema version: \`1.0.0\`
 - Timezone: \`Africa/Casablanca\`
-- First feed path: \`feeds/tanger-assilah/latest.json\`
-- Integrity path: \`feeds/tanger-assilah/manifest.json\`
-- Encoding: UTF-8, LF line endings, sorted object keys, two-space indentation, one final LF.
-- Hash: SHA-256 over the exact UTF-8 bytes of \`latest.json\`.
+- Feed: \`feeds/tanger-assilah/latest.json\`
+- Manifest: \`feeds/tanger-assilah/manifest.json\`
+- JSON encoding: UTF-8, LF line endings, sorted keys, two-space indentation and one final LF.
+- Integrity: SHA-256 over the exact bytes of \`latest.json\`.
+
+## Atomic fact extraction
+
+Public HTML and transient PDFs are used only to extract the atomic fields \`name\`, \`phone\`, \`duty_type\`, \`city\` and \`duty_date\`. The record additionally carries provenance metadata so the factual synthesis can be audited. The producer does not persist source HTML, editorial text, page images or raw PDFs.
+
+A date must match the current \`Africa/Casablanca\` date. Stale, undated, blocked or malformed sources are isolated individually. Collection respects \`robots.txt\` and does not bypass access restrictions.
 
 ## latest.json envelope
-
-Top-level fields:
 
 | Field | Type | Rule |
 |---|---|---|
 | schema_version | string | Exactly \`1.0.0\` |
 | timezone | string | Exactly \`Africa/Casablanca\` |
-| date | YYYY-MM-DD | Morocco local calendar date of this feed |
-| generated_at | RFC 3339 | Timezone-aware feed generation timestamp |
-| source_tier | enum/null | Null when no city has a verified publishable feed |
-| verified_at | RFC 3339/null | Null for unavailable bootstrap; set when the feed was checked against dated evidence |
+| date | YYYY-MM-DD | Morocco-local date of this feed |
+| generated_at | RFC 3339 | Timezone-aware generation timestamp |
+| source_tier | enum/null | Null if no single tier summarizes the feed |
+| verified_at | RFC 3339/null | UTC timestamp of the latest accepted evidence check |
 | service_notice | string | Must retain the call-before-travel warning |
-| cities | object | Must contain \`tanger\` and \`assilah\` |
+| cities | object | Exactly \`tanger\` and \`assilah\` |
 
-Each city object contains \`city_slug\`, \`display_name\`, \`date\`, \`status\` (\`available\` or \`unavailable\`), \`source_tier\`, \`verified_at\`, \`unavailable_reason\`, and \`entries\`.
-
-An unavailable city has an empty \`entries\` array and a non-empty reason. An available city must pass every provenance and quality gate. Tanger requires at least five publishable entries. Assilah may remain unavailable when no current source exists; no records are inferred from Tanger.
+An unavailable city has an empty \`entries\` list and a non-empty reason. Tanger requires at least five accepted entries. Assilah remains unavailable until current independent evidence exists; its schedule is never inferred from Tanger.
 
 ## DutyEntry
 
@@ -36,28 +38,38 @@ An unavailable city has an empty \`entries\` array and a non-empty reason. An av
 |---|---|---|
 | city_slug | string | \`tanger\` or \`assilah\` |
 | pharmacy_name | string | Non-empty display name |
-| canonical_key | string | Deterministic normalized identity key |
+| canonical_key | string | Deterministic normalized identity |
 | duty_type | enum | \`day\`, \`night\`, \`24h\`, \`weekend\`, \`holiday\` |
 | starts_at / ends_at | RFC 3339 | Timezone-aware; end strictly after start |
-| verified_at | RFC 3339 | Timestamp of the latest evidence check |
-| source_tier | enum | \`official_override\` or \`cross_verified_web\` |
+| verified_at | RFC 3339 | Must be UTC |
+| source_tier | enum | \`official_override\` or \`multi_source_synthesis\` |
 | phone | string/null | Canonical Moroccan \`+212XXXXXXXXX\` or null |
-| address | string/null | Only source-supported address text |
-| corroborated_by | string[] | Distinct source domains; minimum two for web tier |
+| address | string/null | Source-supported address; disagreements are suppressed |
+| corroborated_by | string[] | Distinct source domains |
+| sources | string[] | Source names/domains |
+| lineage_groups | string[] | Distinct configured source lineages |
 | source_ids | string[] | Source registry identifiers |
-| source_urls | string[] | HTTPS source page URLs |
-| source_record_ids | string[] | Stable source-local observation hashes |
+| source_urls | string[] | HTTPS source URLs or \`ephemeral://sha256/<digest>\` for local one-shot PDF observations |
+| source_record_ids | string[] | Stable observation hashes |
 | official_evidence / reviewed_by | string/null | Required for official override |
-| contact_warnings | string[] | Conflict/suppression notes; must not contain speculative values |
+| contact_warnings | string[] | Non-sensitive field-conflict warnings |
 
-One pharmacy cannot have duplicate overlapping active time windows in the same city. Conflicting contact values are suppressed instead of arbitrarily choosing one. Records with unknown or unsupported duty labels are rejected.
+Synthesis requires at least two distinct source domains and two distinct lineage groups confirming the same city, normalized pharmacy identity (name or canonical phone), duty type and exact interval. Known mirrors of one upstream schedule must use the same \`lineage_group\`. Distinct hostnames alone do not prove independent origin.
+
+Conflicting phone/address fields are suppressed. The validator rejects overlapping duty windows for the same pharmacy, even when the duty labels differ.
 
 ## source_tier
 
-- \`official_override\`: a human-reviewed primary official circular, with a circular reference, HTTPS evidence URL, reviewer, aware verification timestamp and explicit reuse permission evidence.
-- \`cross_verified_web\`: at least two distinct source domains agree on the same city, normalized pharmacy identity, duty type and period; every contributing source must have documented permission to reuse the necessary factual fields.
+- \`official_override\`: human-reviewed primary official circular with circular reference, HTTPS evidence URL, reviewer and a verification timestamp.
+- \`multi_source_synthesis\`: current factual observations from two or more independently configured lineages that agree on the identity and duty window. \`verified_at\` is UTC.
 
-A relay or directory does not become an official source merely because it says its data originated with a Syndicat or regional body. Cross-verification does not grant copyright/database permission.
+A secondary relay is never described as official solely because it attributes its data to a union or public body. Factual synthesis does not permit crawling where robots policy or access restrictions disallow it.
+
+## Ephemeral PDF ingestion
+
+PDF inputs may come from \`raw_inbox/**/*.pdf\` or explicitly configured HTTPS \`pdf_urls\`. Remote input must declare \`Content-Type: application/pdf\`. The maximum input size is 8 MB and the maximum page count is 60.
+
+Each local or temporary PDF is removed in a \`finally\` block whether extraction succeeds, the schedule is stale, or parsing fails. A post-cycle recursive check rejects leftover PDFs under \`raw_inbox/\`. No PDF or extracted page image enters Git or the public JSON feed.
 
 ## manifest.json
 
@@ -65,16 +77,16 @@ A relay or directory does not become an official source merely because it says i
 |---|---|---|
 | schema_version | string | \`1.0.0\` |
 | date | YYYY-MM-DD | Same as latest feed |
-| generated_at | RFC 3339 | Aware timestamp |
-| latest_file | string | Relative path \`latest.json\` |
-| size_bytes | integer | Exact file size |
+| generated_at | RFC 3339 | Timezone-aware timestamp |
+| latest_file | string | \`latest.json\` |
+| size_bytes | integer | Exact byte length |
 | sha256 | hex string | SHA-256 of exact latest bytes |
 | status | string | \`available\` or \`unavailable\` |
 | city_status | object | Per-city status |
 | source_ids | string[] | Sorted contributing identifiers |
 
-Consumers should verify SHA-256 before processing. A preserved previous feed may have an older date after a source outage; consumers must compare \`date\` with the current Morocco-local date and must not present a stale feed as today's schedule.
+Consumers must verify SHA-256 and compare \`date\` with the current Morocco-local date. A preserved prior feed must not be presented as today's schedule if its date is stale.
 
-## Safety requirements
+## Citizen safety
 
-The citizen warning must be displayed: **Call the pharmacy before travelling, especially at night.** Duty data is not real-time confirmation of opening and does not confirm medicine stock. The feed is informational and does not replace official notices, telephone confirmation or healthcare advice.
+Display: **Call the pharmacy before travelling, especially at night.** The feed is informational; it is not real-time confirmation of opening and does not confirm medicine stock.

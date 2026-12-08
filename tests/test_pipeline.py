@@ -23,7 +23,7 @@ TZ = ZoneInfo(TIMEZONE)
 GENERATED = "2026-12-08T10:00:00+01:00"
 
 
-def source(source_id: str, domain: str, collector: str, reuse: bool = True) -> SourceConfig:
+def source(source_id: str, domain: str, collector: str) -> SourceConfig:
     return SourceConfig(
         source_id=source_id,
         domain=domain,
@@ -31,8 +31,9 @@ def source(source_id: str, domain: str, collector: str, reuse: bool = True) -> S
         collector=collector,
         url=f"https://{domain}/pharmacies",
         enabled=True,
-        republish_allowed=reuse,
-        permission_evidence_url="https://rights.example/permission" if reuse else None,
+        extraction_mode="factual_synthesis",
+        lineage_group=domain,
+        source_name=domain,
     )
 
 
@@ -85,7 +86,10 @@ class CollectorTests(unittest.TestCase):
             parse_schedule_html((FIXTURES / "stale_source.html").read_text(encoding="utf-8"), src, TODAY)
 
     def test_assilah_missing_page_does_not_create_records(self):
-        src = SourceConfig("assilah", "assilah.example", "assilah", "tanger_day", "https://assilah.example", True, True, "https://rights.example")
+        src = SourceConfig(
+            "assilah", "assilah.example", "assilah", "tanger_day", "https://assilah.example", True,
+            extraction_mode="factual_synthesis", lineage_group="assilah.example", source_name="assilah.example",
+        )
         with self.assertRaisesRegex(ValueError, "no parseable duty cards"):
             parse_schedule_html((FIXTURES / "assilah_unavailable.html").read_text(encoding="utf-8"), src, TODAY)
 
@@ -102,8 +106,8 @@ class FusionTests(unittest.TestCase):
         self.assertEqual(continuous.address, "118 boulevard Mohammed V, Tanger")
 
     def test_unpermitted_web_sources_never_enter_the_public_feed(self):
-        records = parse_fixture("24h_source.html", source("a", "a.example", "tanger_24h", reuse=False))
-        records += parse_fixture("24h_source.html", source("b", "b.example", "tanger_24h", reuse=False))
+        records = parse_fixture("24h_source.html", source("a", "a.example", "tanger_24h"))
+        records += parse_fixture("24h_source.html", source("b", "b.example", "tanger_24h"))
         self.assertEqual(fuse_records(records), [])
 
     def test_conflicting_contacts_are_suppressed_not_chosen(self):
@@ -132,7 +136,6 @@ class FusionTests(unittest.TestCase):
             source_domain="official.circular",
             source_url="https://authority.example/circular/123",
             source_record_id="record-123",
-            republish_allowed=True,
             permission_evidence_url="https://authority.example/reuse",
             official=True,
             official_evidence="Circular no. 123",
@@ -306,6 +309,169 @@ class BootstrapAndOverrideTests(unittest.TestCase):
             path.write_text(json.dumps(value), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "reuse permission"):
                 load_official_override(path, TODAY)
+
+
+class AtomicSourceConfigurationTests(unittest.TestCase):
+    def test_source_registry_uses_factual_synthesis_without_republish_switch(self):
+        value = json.loads((ROOT.parent / "config" / "sources.json").read_text(encoding="utf-8"))
+        self.assertEqual(value["policy"]["extraction_mode"], "factual_synthesis")
+        self.assertEqual(
+            set(value["policy"]["atomic_fields"]),
+            {"name", "phone", "duty_type", "city", "duty_date"},
+        )
+        self.assertTrue(value["sources"])
+        self.assertTrue(all(item["extraction_mode"] == "factual_synthesis" for item in value["sources"]))
+        self.assertTrue(all("republish_allowed" not in item for item in value["sources"]))
+        self.assertTrue(any(item["domain"] == "pharmap.ma" and item["city_slug"] == "assilah" for item in value["sources"]))
+
+    def test_abbreviated_french_date_is_recognized(self):
+        from pharmacie_garde.collectors.base import parse_schedule_date
+        self.assertEqual(parse_schedule_date("Derniere synchronisation - 8 dec. 2026, 04:21"), TODAY)
+
+
+class ExtendedCollectorTests(unittest.TestCase):
+    def test_pharmap_table_rows_are_extracted_as_atomic_facts(self):
+        src = source("pharmap", "pharmap.ma", "html")
+        html = """<html><body><h1>Pharmacies de garde a Tanger - aujourd'hui 8 decembre 2026</h1>
+        <table><tr><th>Pharmacie</th><th>Adresse</th><th>Telephone</th><th>Type</th></tr>
+        <tr><td>Pharmacie Test Centre</td><td>Rue de Test, Tanger</td><td>+212539123456</td><td>Jour</td></tr>
+        <tr><td>Pharmacie Test Nuit</td><td>Centre, Tanger</td><td>+212539654321</td><td>Nuit</td></tr>
+        </table></body></html>"""
+        records = parse_schedule_html(html, src, TODAY)
+        self.assertEqual({item.duty_type for item in records}, {"day", "night"})
+        self.assertEqual(len(records), 2)
+        self.assertEqual(records[0].source_name, "pharmap.ma")
+
+    def test_stale_source_is_isolated_while_current_peer_continues(self):
+        import requests
+
+        current_html = (FIXTURES / "24h_source.html").read_text(encoding="utf-8")
+        stale_html = (FIXTURES / "stale_source.html").read_text(encoding="utf-8")
+
+        class Response:
+            def __init__(self, text="", status_code=200):
+                self.text = text
+                self.content = text.encode("utf-8")
+                self.status_code = status_code
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise requests.HTTPError(f"HTTP {self.status_code}")
+
+        class Session:
+            def __init__(self):
+                self.headers = {}
+            def get(self, url, timeout):
+                if url.endswith("/robots.txt"):
+                    return Response(status_code=404)
+                return Response(stale_html if "stale" in url else current_html)
+
+        current = source("current", "current.example", "html")
+        stale = source("stale", "stale.example", "html")
+        records = BaseCollector([current, stale], session=Session()).collect(TODAY)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0].source_id, "current")
+
+
+class EphemeralPDFTests(unittest.TestCase):
+    def test_ephemeral_pdf_extract_and_purge(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from pharmacie_garde.collectors.pdf_ephemeral import EphemeralPDFCollector
+
+        with tempfile.TemporaryDirectory() as temp:
+            inbox = Path(temp) / "raw_inbox"
+            inbox.mkdir()
+            pdf_path = inbox / "current-duty.pdf"
+            pdf_path.write_bytes(b"%PDF-1.4 test fixture")
+            page_text = (
+                "Tuesday 8 December 2026\n"
+                "Garde 24h/24\n"
+                "Pharmacie Test Centrale +212 5 39 12 34 56\n"
+            )
+            fake_reader = lambda *args, **kwargs: SimpleNamespace(
+                pages=[SimpleNamespace(extract_text=lambda: page_text)]
+            )
+            with patch("pharmacie_garde.collectors.pdf_ephemeral.PdfReader", side_effect=fake_reader):
+                records = EphemeralPDFCollector([], inbox).collect(TODAY)
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0].duty_type, "24h")
+            self.assertEqual(records[0].phone, "+212539123456")
+            self.assertFalse(pdf_path.exists())
+            self.assertEqual(list(inbox.rglob("*.pdf")), [])
+
+    def test_stale_pdf_is_purged_even_when_no_facts_are_emitted(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from pharmacie_garde.collectors.pdf_ephemeral import EphemeralPDFCollector
+
+        with tempfile.TemporaryDirectory() as temp:
+            inbox = Path(temp) / "raw_inbox"
+            inbox.mkdir()
+            pdf_path = inbox / "stale.pdf"
+            pdf_path.write_bytes(b"%PDF-1.4 stale fixture")
+            fake_reader = lambda *args, **kwargs: SimpleNamespace(
+                pages=[SimpleNamespace(extract_text=lambda: "1 February 2026\nPharmacie Test")]
+            )
+            with patch("pharmacie_garde.collectors.pdf_ephemeral.PdfReader", side_effect=fake_reader):
+                records = EphemeralPDFCollector([], inbox).collect(TODAY)
+            self.assertEqual(records, [])
+            self.assertFalse(pdf_path.exists())
+
+    def test_remote_pdf_requires_application_pdf_and_purges_temp_file(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from pharmacie_garde.collectors.base import SourceConfig
+        from pharmacie_garde.collectors.pdf_ephemeral import EphemeralPDFCollector
+
+        class Response:
+            def __init__(self, status_code=200, headers=None):
+                self.status_code = status_code
+                self.headers = headers or {}
+                self.text = ""
+            def raise_for_status(self):
+                if self.status_code >= 400:
+                    raise RuntimeError("HTTP error")
+            def iter_content(self, chunk_size):
+                yield b"%PDF-1.4 temporary fixture"
+            def close(self):
+                pass
+
+        class Session:
+            def __init__(self):
+                self.headers = {}
+            def get(self, url, timeout, **kwargs):
+                if url.endswith("/robots.txt"):
+                    return Response(404)
+                return Response(200, {"Content-Type": "application/pdf"})
+
+        src = SourceConfig(
+            source_id="weekly-pdf",
+            domain="weekly.example",
+            city_slug="tanger",
+            collector="pdf",
+            url="https://weekly.example/current.pdf",
+            enabled=True,
+            extraction_mode="factual_synthesis",
+            pdf_urls=("https://weekly.example/current.pdf",),
+            lineage_group="weekly.example",
+            source_name="weekly.example",
+        )
+        page_text = (
+            "Tuesday 8 December 2026\n"
+            "Garde 24h/24\n"
+            "Pharmacie PDF Centrale +212 5 39 12 34 56\n"
+        )
+        fake_reader = lambda *args, **kwargs: SimpleNamespace(
+            pages=[SimpleNamespace(extract_text=lambda: page_text)]
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            with patch("pharmacie_garde.collectors.pdf_ephemeral.PdfReader", side_effect=fake_reader):
+                records = EphemeralPDFCollector([src], Path(temp), session=Session()).collect(TODAY)
+            self.assertEqual(len(records), 1)
+            self.assertEqual(records[0].source_url, "https://weekly.example/current.pdf")
+            self.assertEqual(list(Path(temp).glob("*.pdf")), [])
+
+
 
 
 if __name__ == "__main__":

@@ -1,19 +1,16 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from dataclasses import replace
-from datetime import datetime
-from zoneinfo import ZoneInfo
+from datetime import datetime, timezone
 
-from pharmacie_garde.models import CityFeed, CollectedRecord, DutyEntry, FeedDocument, TIMEZONE
+from pharmacie_garde.models import CityFeed, CollectedRecord, DutyEntry, FeedDocument
 from pharmacie_garde.normalize import normalize_phone
 
-TZ = ZoneInfo(TIMEZONE)
 CITY_NAMES = {"tanger": "Tanger", "assilah": "Assilah"}
 
 
 def _merge_contact(values: list[str | None]) -> tuple[str | None, bool]:
-    normalized = {}
+    normalized: dict[str, str] = {}
     for value in values:
         if value is None or not value.strip():
             continue
@@ -25,40 +22,56 @@ def _merge_contact(values: list[str | None]) -> tuple[str | None, bool]:
     return None, False
 
 
+def _aware_datetime(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("collected_at must be timezone-aware")
+    return parsed
+
+
+def _same_pharmacy(left: CollectedRecord, right: CollectedRecord) -> bool:
+    if left.canonical_key and left.canonical_key == right.canonical_key:
+        return True
+    left_phone = normalize_phone(left.phone)
+    right_phone = normalize_phone(right.phone)
+    return bool(left_phone and right_phone and left_phone == right_phone)
+
+
+def _clusters(records: list[CollectedRecord]) -> list[list[CollectedRecord]]:
+    """Connected components using normalized pharmacy name OR canonical Moroccan phone."""
+    remaining = set(range(len(records)))
+    output: list[list[CollectedRecord]] = []
+    while remaining:
+        first = remaining.pop()
+        component = {first}
+        frontier = [first]
+        while frontier:
+            current = frontier.pop()
+            linked = {
+                index for index in remaining
+                if _same_pharmacy(records[current], records[index])
+            }
+            remaining.difference_update(linked)
+            component.update(linked)
+            frontier.extend(linked)
+        output.append([records[index] for index in sorted(component)])
+    return output
+
+
 def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
-    """Deduplicate identical windows; prefer official circulars; suppress conflicting contacts."""
-    official_keys = {
-        (record.city_slug, record.canonical_key)
-        for record in records
-        if record.official and record.republish_allowed
-        and record.official_evidence and record.reviewed_by
-        and record.permission_evidence_url
-        and record.permission_evidence_url.startswith("https://")
-    }
-    selected = [
+    """Publish only same-window factual observations confirmed by independent lineages."""
+    official_records = [
         record for record in records
-        if record.official and record.republish_allowed
-        and record.official_evidence and record.reviewed_by
+        if record.official
+        and record.official_evidence
+        and record.reviewed_by
         and record.permission_evidence_url
         and record.permission_evidence_url.startswith("https://")
     ]
-    web_records = [
-        record for record in records
-        if not record.official
-        and (record.city_slug, record.canonical_key) not in official_keys
-    ]
-
-    groups: dict[tuple, list[CollectedRecord]] = defaultdict(list)
-    for record in web_records:
-        groups[(
-            record.city_slug, record.canonical_key, record.duty_type,
-            record.starts_at, record.ends_at,
-        )].append(record)
-
+    official_keys = {(record.city_slug, record.canonical_key) for record in official_records}
     output: list[DutyEntry] = []
-    # Official overrides are authoritative for the identity for the full city/date.
-    for record in selected:
-        phone = normalize_phone(record.phone)
+
+    for record in official_records:
         output.append(DutyEntry(
             city_slug=record.city_slug,
             pharmacy_name=record.pharmacy_name,
@@ -66,9 +79,9 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
             duty_type=record.duty_type,
             starts_at=record.starts_at,
             ends_at=record.ends_at,
-            verified_at=record.collected_at,
+            verified_at=_aware_datetime(record.collected_at).astimezone(timezone.utc).isoformat(),
             source_tier="official_override",
-            phone=phone,
+            phone=normalize_phone(record.phone),
             address=record.address,
             corroborated_by=(record.source_domain,),
             source_ids=(record.source_id,),
@@ -76,51 +89,74 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
             source_record_ids=(record.source_record_id,),
             official_evidence=record.official_evidence,
             reviewed_by=record.reviewed_by,
+            sources=(record.source_name or record.source_domain,),
+            lineage_groups=(record.lineage_group or record.source_domain,),
         ))
 
-    for key, group in groups.items():
-        # Every contributing source must carry affirmative reuse permission and HTTPS evidence.
-        if any(
-            not record.republish_allowed
-            or not record.permission_evidence_url
-            or not record.permission_evidence_url.startswith("https://")
-            for record in group
-        ):
+    windows: dict[tuple[str, str, str, str], list[CollectedRecord]] = defaultdict(list)
+    for record in records:
+        if record.official or (record.city_slug, record.canonical_key) in official_keys:
             continue
-        domains = tuple(sorted({record.source_domain.lower() for record in group}))
-        if len(domains) < 2:
+        if record.city_slug not in CITY_NAMES:
             continue
+        windows[(
+            record.city_slug,
+            record.duty_type,
+            record.starts_at,
+            record.ends_at,
+        )].append(record)
 
-        phone_values = [normalize_phone(record.phone) for record in group]
-        phone, phone_conflict = _merge_contact(phone_values)
-        address, address_conflict = _merge_contact([record.address for record in group])
-        first = sorted(group, key=lambda item: (item.pharmacy_name.casefold(), item.source_id))[0]
-        verified_at = max(
-            (datetime.fromisoformat(record.collected_at) for record in group),
-            key=lambda item: item.astimezone(TZ),
-        ).astimezone(TZ).isoformat()
-        warnings = []
-        if phone_conflict:
-            warnings.append("phone_conflict_suppressed")
-        if address_conflict:
-            warnings.append("address_conflict_suppressed")
-        output.append(DutyEntry(
-            city_slug=key[0],
-            pharmacy_name=first.pharmacy_name,
-            canonical_key=key[1],
-            duty_type=key[2],
-            starts_at=key[3],
-            ends_at=key[4],
-            verified_at=verified_at,
-            source_tier="cross_verified_web",
-            phone=phone,
-            address=address,
-            corroborated_by=domains,
-            source_ids=tuple(sorted({record.source_id for record in group})),
-            source_urls=tuple(sorted({record.source_url for record in group})),
-            source_record_ids=tuple(sorted({record.source_record_id for record in group})),
-            contact_warnings=tuple(warnings),
-        ))
+    for window_key, observations in windows.items():
+        for group in _clusters(observations):
+            domains = tuple(sorted({
+                record.source_domain.strip().lower()
+                for record in group if record.source_domain.strip()
+            }))
+            lineages = tuple(sorted({
+                (record.lineage_group or record.source_domain).strip().casefold()
+                for record in group
+                if (record.lineage_group or record.source_domain).strip()
+            }))
+            # A mirror of the same upstream schedule is only one independent vote.
+            if len(domains) < 2 or len(lineages) < 2:
+                continue
+
+            phone, phone_conflict = _merge_contact([normalize_phone(record.phone) for record in group])
+            address, address_conflict = _merge_contact([record.address for record in group])
+            names = {record.pharmacy_name.strip().casefold() for record in group if record.pharmacy_name.strip()}
+            first = sorted(group, key=lambda item: (item.pharmacy_name.casefold(), item.source_id))[0]
+            verified_at = max(
+                (_aware_datetime(record.collected_at) for record in group),
+                key=lambda item: item.astimezone(timezone.utc),
+            ).astimezone(timezone.utc).isoformat()
+
+            warnings: list[str] = []
+            if phone_conflict:
+                warnings.append("phone_conflict_suppressed")
+            if address_conflict:
+                warnings.append("address_conflict_suppressed")
+            if len(names) > 1:
+                warnings.append("name_variant_normalized")
+
+            output.append(DutyEntry(
+                city_slug=window_key[0],
+                pharmacy_name=first.pharmacy_name,
+                canonical_key=first.canonical_key,
+                duty_type=window_key[1],
+                starts_at=window_key[2],
+                ends_at=window_key[3],
+                verified_at=verified_at,
+                source_tier="multi_source_synthesis",
+                phone=phone,
+                address=address,
+                corroborated_by=domains,
+                source_ids=tuple(sorted({record.source_id for record in group})),
+                source_urls=tuple(sorted({record.source_url for record in group})),
+                source_record_ids=tuple(sorted({record.source_record_id for record in group})),
+                contact_warnings=tuple(warnings),
+                sources=tuple(sorted({record.source_name or record.source_domain for record in group})),
+                lineage_groups=lineages,
+            ))
 
     return sorted(output, key=lambda item: (
         item.city_slug, item.starts_at, item.pharmacy_name.casefold(), item.duty_type
@@ -149,7 +185,7 @@ def build_document(
             source_tier=tier,
             verified_at=verified,
             unavailable_reason=None if city_entries else unavailable_reasons.get(
-                slug, "No current permitted, corroborated schedule was available."
+                slug, "No current multi-source factual consensus is available."
             ),
         )
     all_tiers = {item.source_tier for item in entries}

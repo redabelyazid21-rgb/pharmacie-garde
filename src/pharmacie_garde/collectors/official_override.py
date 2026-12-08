@@ -64,7 +64,6 @@ def load_official_override(path: Path, today: date) -> list[CollectedRecord]:
             source_domain="official.circular",
             source_url=value["evidence_url"],
             source_record_id=record_id,
-            republish_allowed=True,
             permission_evidence_url=value["reuse_terms_evidence_url"],
             phone=normalize_phone(item.get("phone")),
             address=item.get("address"),

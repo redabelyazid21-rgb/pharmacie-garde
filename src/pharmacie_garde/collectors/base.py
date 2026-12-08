@@ -4,6 +4,7 @@ import hashlib
 import logging
 import re
 import time
+import unicodedata
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import date, datetime, time as wall_time, timedelta
@@ -33,8 +34,10 @@ class SourceConfig:
     collector: str
     url: str
     enabled: bool
-    republish_allowed: bool
-    permission_evidence_url: str | None
+    extraction_mode: str = "factual_synthesis"
+    pdf_urls: tuple[str, ...] = ()
+    lineage_group: str | None = None
+    source_name: str | None = None
 
 
 class BaseCollector(ABC):
@@ -119,20 +122,42 @@ class ScheduledHTMLCollector(BaseCollector):
 
 
 def parse_schedule_date(text: str) -> date | None:
-    value = (text or "").lower()
+    value = unicodedata.normalize("NFKD", (text or "").lower())
+    value = "".join(char for char in value if not unicodedata.combining(char))
     iso = re.search(r"(?<!\d)(20\d{2})-(\d{2})-(\d{2})(?!\d)", value)
     if iso:
-        return date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
+        try:
+            return date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3)))
+        except ValueError:
+            return None
     numeric = re.search(r"(?<!\d)(\d{1,2})[/.](\d{1,2})[/.](20\d{2})(?!\d)", value)
     if numeric:
-        return date(int(numeric.group(3)), int(numeric.group(2)), int(numeric.group(1)))
-    french = re.search(
-        r"(\d{1,2})\s+(janvier|février|fevrier|mars|avril|mai|juin|juillet|août|aout|septembre|octobre|novembre|décembre|decembre)\s+(20\d{2})",
-        value,
-    )
-    if french:
-        month_text = french.group(2).replace("é", "e").replace("û", "u")
-        return date(int(french.group(3)), MONTHS[month_text], int(french.group(1)))
+        try:
+            return date(int(numeric.group(3)), int(numeric.group(2)), int(numeric.group(1)))
+        except ValueError:
+            return None
+    months = {
+        "janvier": 1, "janv": 1, "january": 1, "jan": 1,
+        "fevrier": 2, "fevr": 2, "fev": 2, "february": 2, "feb": 2,
+        "mars": 3, "march": 3, "mar": 3,
+        "avril": 4, "avr": 4, "april": 4, "apr": 4,
+        "mai": 5, "may": 5,
+        "juin": 6, "june": 6, "jun": 6,
+        "juillet": 7, "juil": 7, "july": 7, "jul": 7,
+        "aout": 8, "august": 8, "aug": 8,
+        "septembre": 9, "sept": 9, "september": 9, "sep": 9,
+        "octobre": 10, "oct": 10, "october": 10,
+        "novembre": 11, "nov": 11, "november": 11,
+        "decembre": 12, "dec": 12, "december": 12,
+    }
+    named = re.search(r"(?<!\d)(\d{1,2})\s+([a-z]{3,12})\.?\s+(20\d{2})(?!\d)", value)
+    if named:
+        month = months.get(named.group(2))
+        if month:
+            try:
+                return date(int(named.group(3)), month, int(named.group(1)))
+            except ValueError:
+                return None
     return None
 
 
@@ -201,45 +226,44 @@ def _candidate_cards(soup: BeautifulSoup):
 def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[CollectedRecord]:
     soup = BeautifulSoup(html, "html.parser")
     page_text = soup.get_text(" ", strip=True)
-    dated = parse_schedule_date(page_text[:8000])
+    dated = parse_schedule_date(page_text[:12000])
     if dated != today:
-        raise ValueError(f"stale or undated source: page date={dated!s}; expected Morocco date={today.isoformat()}")
+        raise ValueError(
+            f"stale or undated source: page date={dated!s}; expected Morocco date={today.isoformat()}"
+        )
 
     collected_at = datetime.now(TZ).isoformat()
     output: list[CollectedRecord] = []
-    for card in _candidate_cards(soup):
-        heading = card.find(["h2", "h3", "h4"])
-        if heading is None:
-            continue
-        name = re.sub(r"\s+", " ", heading.get_text(" ", strip=True))
-        if not name:
-            continue
-        text = card.get_text(" ", strip=True)
+    seen: set[tuple[str, str, str, str]] = set()
+
+    def add_record(name: str, text: str, address: str | None = None, phone_text: str | None = None) -> None:
+        clean_name = re.sub(r"\s+", " ", name or "").strip(" :-–|•")
+        if not clean_name or re.search(
+            r"(?i)(?:pharmacie?s? de garde|pharmacie ouverte maintenant|dans les autres villes|liste mise a jour)",
+            clean_name,
+        ):
+            return
+        if re.search(r"(?i)(?:informations? de garde divergent|donnees? divergentes|horaire divergent)", text):
+            return
         duty = _duty_type(text)
         if duty not in ("day", "night", "24h", "weekend"):
-            continue
+            return
         try:
             start, end = _time_range(page_text, duty, today)
-            key = normalize_name(name)
+            key = normalize_name(clean_name)
         except (ValueError, TypeError):
-            continue
-
-        phone = extract_phone(text)
-        address_node = card.select_one(".address, [itemprop='address'], address, .pharmacy-address")
-        address = address_node.get_text(" ", strip=True) if address_node else ""
-        if not address:
-            lines = [strip_phone(item).strip() for item in card.stripped_strings]
-            address = next(
-                (line for line in lines if line and line != name and not re.search(r"(24\s*h|jour|nuit|night|day|itin[eé]raire|appeler)", line, re.I)),
-                "",
-            )
-
+            return
+        identity = (key, duty, start, end)
+        if identity in seen:
+            return
+        seen.add(identity)
+        phone = extract_phone(phone_text if phone_text else text)
         record_id = hashlib.sha256(
             f"{source.source_id}|{today.isoformat()}|{key}|{duty}|{start}|{end}".encode()
         ).hexdigest()
         output.append(CollectedRecord(
             city_slug=source.city_slug,
-            pharmacy_name=name,
+            pharmacy_name=clean_name if re.search(r"(?i)pharmacie|pharmacy", clean_name) else f"Pharmacie {clean_name}",
             canonical_key=key,
             duty_type=duty,
             starts_at=start,
@@ -249,11 +273,51 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
             source_domain=source.domain,
             source_url=source.url,
             source_record_id=record_id,
-            republish_allowed=source.republish_allowed,
-            permission_evidence_url=source.permission_evidence_url,
+            permission_evidence_url=None,
             phone=phone,
-            address=address or None,
+            address=(address or "").strip() or None,
+            source_name=source.source_name or source.domain,
+            lineage_group=source.lineage_group or source.domain,
         ))
+
+    # Semantic cards: relay, aggregator and business-directory layouts.
+    for card in _candidate_cards(soup):
+        heading = card.select_one("h2, h3, h4, strong, .pharmacy-name, .pharmacie-name")
+        if heading is None:
+            continue
+        name = heading.get_text(" ", strip=True)
+        text = card.get_text(" ", strip=True)
+        address_node = card.select_one(".address, [itemprop='address'], address, .pharmacy-address")
+        address = address_node.get_text(" ", strip=True) if address_node else None
+        add_record(name, text, address)
+
+    # Some city rosters use simple tables instead of semantic cards.
+    for row in soup.select("table tr"):
+        cells = row.find_all(["td", "th"], recursive=False)
+        if len(cells) < 4:
+            continue
+        values = [cell.get_text(" ", strip=True) for cell in cells]
+        name, address, phone_text, duty_text = values[:4]
+        if re.search(r"(?i)pharmacie|pharmacy", name) and _duty_type(duty_text):
+            add_record(name, duty_text, address, phone_text)
+
+    # Compact heading containers are a fallback for markup without card classes.
+    for heading in soup.find_all(["h2", "h3", "h4"]):
+        name = heading.get_text(" ", strip=True)
+        if not re.search(r"(?i)\b(pharmacie|pharmacy)\b", name):
+            continue
+        for parent in heading.parents:
+            if getattr(parent, "name", None) in ("body", "html"):
+                break
+            text = parent.get_text(" ", strip=True)
+            if len(text) > 900:
+                break
+            if _duty_type(text) and extract_phone(text):
+                address_node = parent.select_one(".address, [itemprop='address'], address, .pharmacy-address")
+                address = address_node.get_text(" ", strip=True) if address_node else None
+                add_record(name, text, address)
+                break
+
     if not output:
-        raise ValueError("dated page contained no parseable duty cards")
+        raise ValueError("dated page contained no parseable duty cards or schedule rows")
     return output
