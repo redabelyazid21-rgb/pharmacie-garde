@@ -11,11 +11,18 @@ This is the static JSON contract intended for the read-only PharmaDwa Phase 4.4C
 - JSON encoding: UTF-8, LF line endings, sorted keys, two-space indentation and one final LF.
 - Integrity: SHA-256 over the exact bytes of `latest.json`.
 
-## Atomic fact extraction and reuse gate
+## Atomic fact extraction and publication modes
 
 Public HTML and transient PDFs are used only to extract the atomic fields `name`, `phone`, `duty_type`, `city` and `duty_date`. The record additionally carries provenance metadata so factual synthesis can be audited. The producer does not persist source HTML, editorial text, page images or raw PDFs.
 
-Extraction and publication are separate. Each external source must set `republish_allowed: true` and provide an HTTPS `permission_evidence_url` documenting the applicable reuse permission before its observation can enter the public feed. The current source registry keeps all external sources disabled for publication. Cross-source agreement does not replace this requirement.
+Publication behavior is mode-specific:
+
+- factual_synthesis emits only the atomic public facts name, phone, duty_type, city and duty_date. It does not republish page prose, HTML, layout, images, addresses or PDF bytes. It does not require republish_allowed: true or a permission_evidence_url.
+- A factual observation is publishable only when the source is current for the exact Africa/Casablanca date and is corroborated for the same normalized pharmacy identity, duty type and exact time window by at least two distinct source domains and at least two explicitly independent lineage_group values.
+- full_republish and official_override remain fail-closed: they require republish_allowed: true and a documented HTTPS permission_evidence_url. Official overrides additionally require a primary circular, reviewer and human-review evidence.
+- Known mirrors of the same upstream schedule are one lineage, not independent votes. Sources whose published terms prohibit automated extraction are excluded from the collector registry (currently Garde24 and Telecontact). In Tanger, tanger-duty-relay and pharmap-tanger share the syndicat-pharmaciens-officine-tanger lineage and cannot corroborate each other.
+
+The source registry enables current Tanger factual-synthesis collectors. Assilah is evaluated independently and remains unavailable with entries: [] until its own current data satisfy the required independent-source quorum. Assilah availability does not gate Tanger publication, and Tanger data are never inferred into Assilah.
 
 A date must match the current `Africa/Casablanca` date. Stale, undated, blocked or malformed sources are isolated individually. Collection respects `robots.txt` and does not bypass access restrictions.
 
@@ -32,7 +39,7 @@ A date must match the current `Africa/Casablanca` date. Stale, undated, blocked 
 | service_notice | string | Must retain the call-before-travel warning |
 | cities | object | Exactly `tanger` and `assilah` |
 
-An unavailable city has an empty `entries` list and a non-empty reason. Tanger requires at least five accepted entries. Assilah remains unavailable until current, permitted, independent evidence exists; its schedule is never inferred from Tanger.
+An unavailable city has an empty `entries` list and a non-empty reason. Tanger requires at least five accepted entries. Assilah remains unavailable until its own current, independently corroborated evidence exists; factual synthesis does not require reuse permission, and its schedule is never inferred from Tanger.
 
 ## DutyEntry
 
@@ -56,14 +63,14 @@ An unavailable city has an empty `entries` list and a non-empty reason. Tanger r
 | official_evidence / reviewed_by | string/null | Required for official override |
 | contact_warnings | string[] | Non-sensitive field-conflict warnings |
 
-Synthesis requires every observation to have `republish_allowed: true` and a documented HTTPS permission-evidence URL, plus at least two distinct source domains and two explicitly configured lineage groups confirming the same city, normalized pharmacy identity (name or canonical phone), duty type and exact interval. Known mirrors of one upstream schedule must use the same `lineage_group`. Records with an unset lineage are not independent. Distinct hostnames alone do not prove independent origin.
+Factual synthesis requires at least two distinct source domains and two explicitly configured, independent lineage groups confirming the same city, normalized pharmacy identity (name or canonical phone), duty type and exact interval on the current Morocco-local date. It does not require reuse-permission evidence because only the five atomic public facts are emitted. Known mirrors of one upstream schedule must use the same lineage_group; in Tanger the relay and Pharmap mirror share one group. Records with an unset lineage are not independent. Distinct hostnames alone do not prove independent origin. full_republish and official_override continue to require republish_allowed: true plus a documented HTTPS permission-evidence URL.
 
 Conflicting phone/address fields are suppressed. The validator rejects overlapping duty windows for the same pharmacy, even when duty labels differ.
 
 ## source_tier
 
 - `official_override`: human-reviewed primary official circular with circular reference, HTTPS evidence URL, reviewer, verification timestamp and documented reuse permission.
-- `multi_source_synthesis`: current factual observations from at least two permitted and independently configured source lineages that agree on identity and duty window. `verified_at` is UTC.
+- multi_source_synthesis: current atomic factual observations from at least two independent, explicitly configured source lineages and two source domains that agree on identity and exact duty window. This mode does not require reuse permission. verified_at is UTC.
 
 A secondary relay is never described as official solely because it attributes its data to a union or public body. Factual synthesis does not permit crawling where robots policy or access restrictions disallow it.
 

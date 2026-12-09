@@ -24,7 +24,7 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "pharmaciedegarde-tanger.com",
-      "lineage_group": "pharmaciedegarde-tanger.com",
+      "lineage_group": "syndicat-pharmaciens-officine-tanger",
       "republish_allowed": false,
       "permission_evidence_url": null
     },
@@ -38,7 +38,7 @@
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "pharmap.ma",
-      "lineage_group": "pharmap.ma",
+      "lineage_group": "syndicat-pharmaciens-officine-tanger",
       "republish_allowed": false,
       "permission_evidence_url": null
     },
@@ -76,7 +76,7 @@
       "city_slug": "tanger",
       "collector": "html",
       "url": "https://garde24.ma/fr/pharmacie-de-garde/tanger",
-      "enabled": true,
+      "enabled": false,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "garde24.ma",
@@ -90,7 +90,7 @@
       "city_slug": "tanger",
       "collector": "html",
       "url": "https://www.telecontact.ma/pharmacie-de-garde-zone/tanger/tanger.html",
-      "enabled": true,
+      "enabled": false,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "telecontact.ma",
@@ -200,7 +200,33 @@
     "pdf_max_bytes": 8000000,
     "pdf_max_pages": 60,
     "official_override_requires_human_review": true,
-    "publish_requires_reuse_permission": true,
-    "reject_sources_without_reuse_evidence": true
+    "factual_synthesis_requires_reuse_permission": false,
+    "reuse_permission_required_modes": [
+      "full_republish",
+      "official_override"
+    ],
+    "require_independent_lineage_groups": 2,
+    "lineage_groups": {
+      "syndicat-pharmaciens-officine-tanger": [
+        "tanger-duty-relay",
+        "pharmap-tanger"
+      ],
+      "aidoctor.ma": [
+        "aidoctor-tanger"
+      ],
+      "sahha.ma": [
+        "sahha-tanger-duty"
+      ]
+    },
+    "excluded_automated_sources": [
+      {
+        "source_id": "garde24-tanger",
+        "reason": "Published terms prohibit systematic automated extraction and derived data feeds."
+      },
+      {
+        "source_id": "telecontact-tanger-duty",
+        "reason": "Published terms restrict access to manual use and prohibit robots."
+      }
+    ]
   }
 }

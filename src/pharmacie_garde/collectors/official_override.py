@@ -71,6 +71,7 @@ def load_official_override(path: Path, today: date) -> list[CollectedRecord]:
             official=True,
             official_evidence=f"{value['circular_reference']} ({value['evidence_url']})",
             reviewed_by=value["reviewed_by"],
+            extraction_mode="official_override",
         ))
     if not output:
         raise ValueError("enabled official override contains no entries")

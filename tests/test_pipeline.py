@@ -4,7 +4,7 @@ import hashlib
 import json
 import tempfile
 import unittest
-from datetime import date
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -18,9 +18,39 @@ from pharmacie_garde.validator import validate_document, validate_manifest
 
 ROOT = Path(__file__).resolve().parent
 FIXTURES = ROOT / "fixtures"
-TODAY = date(2026, 12, 8)
 TZ = ZoneInfo(TIMEZONE)
-GENERATED = "2026-12-08T10:00:00+01:00"
+TODAY = datetime.now(TZ).date()
+GENERATED = datetime.combine(TODAY, time(10, 0), TZ).isoformat()
+
+FR_MONTHS = (
+    "janvier", "février", "mars", "avril", "mai", "juin",
+    "juillet", "août", "septembre", "octobre", "novembre", "décembre",
+)
+FR_WEEKDAYS = ("lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche")
+
+
+def _date_label(value: date) -> str:
+    return f"{FR_WEEKDAYS[value.weekday()]} {value.day} {FR_MONTHS[value.month - 1]} {value.year}"
+
+
+def _render_fixture(filename: str) -> str:
+    original = (FIXTURES / filename).read_text(encoding="utf-8")
+    reference = date(2026, 12, 7) if filename == "stale_source.html" else date(2026, 12, 8)
+    target = TODAY - timedelta(days=1) if filename == "stale_source.html" else TODAY
+    old_label = f"{reference.day} {FR_MONTHS[reference.month - 1]} {reference.year}"
+    new_label = f"{target.day} {FR_MONTHS[target.month - 1]} {target.year}"
+    original = original.replace(old_label, new_label)
+    original = original.replace(_date_label(reference), _date_label(target))
+    old_start = reference.strftime("%d/%m/%Y")
+    new_start = target.strftime("%d/%m/%Y")
+    old_end = (reference + timedelta(days=1)).strftime("%d/%m/%Y")
+    new_end = (target + timedelta(days=1)).strftime("%d/%m/%Y")
+    return (
+        original.replace(old_start, "__DUTY_START__")
+        .replace(old_end, "__DUTY_END__")
+        .replace("__DUTY_START__", new_start)
+        .replace("__DUTY_END__", new_end)
+    )
 
 
 def source(source_id: str, domain: str, collector: str, reuse: bool = True, lineage_group: str | None = None) -> SourceConfig:
@@ -40,7 +70,7 @@ def source(source_id: str, domain: str, collector: str, reuse: bool = True, line
 
 
 def parse_fixture(filename: str, src: SourceConfig):
-    return parse_schedule_html((FIXTURES / filename).read_text(encoding="utf-8"), src, TODAY)
+    return parse_schedule_html(_render_fixture(filename), src, TODAY)
 
 
 def sample_records():
@@ -74,6 +104,13 @@ class NormalizationTests(unittest.TestCase):
 
 
 class CollectorTests(unittest.TestCase):
+    def test_duty_type_uses_exact_tokens_not_the_word_aujourdhui(self):
+        from pharmacie_garde.collectors.base import _duty_type
+        self.assertIsNone(_duty_type("Liste mise à jour aujourd'hui"))
+        self.assertEqual(_duty_type("Garde de jour"), "day")
+        self.assertEqual(_duty_type("Garde de nuit"), "night")
+        self.assertEqual(_duty_type("Garde 24h/24"), "24h")
+
     def test_tanger_24h_and_day_fixtures_parse(self):
         continuous = parse_fixture("24h_source.html", source("relay", "relay.example", "tanger_24h"))
         daytime = parse_fixture("day_source.html", source("day", "day.example", "tanger_day"))
@@ -85,7 +122,7 @@ class CollectorTests(unittest.TestCase):
     def test_stale_page_is_rejected_against_morocco_date(self):
         src = source("stale", "stale.example", "tanger_24h")
         with self.assertRaisesRegex(ValueError, "stale or undated"):
-            parse_schedule_html((FIXTURES / "stale_source.html").read_text(encoding="utf-8"), src, TODAY)
+            parse_schedule_html(_render_fixture("stale_source.html"), src, TODAY)
 
     def test_assilah_missing_page_does_not_create_records(self):
         src = SourceConfig(
@@ -93,7 +130,7 @@ class CollectorTests(unittest.TestCase):
             extraction_mode="factual_synthesis", lineage_group="assilah.example", source_name="assilah.example",
         )
         with self.assertRaisesRegex(ValueError, "no parseable duty cards"):
-            parse_schedule_html((FIXTURES / "assilah_unavailable.html").read_text(encoding="utf-8"), src, TODAY)
+            parse_schedule_html(_render_fixture("assilah_unavailable.html"), src, TODAY)
 
 
 class FusionTests(unittest.TestCase):
@@ -105,12 +142,30 @@ class FusionTests(unittest.TestCase):
         continuous = next(item for item in entries if item.duty_type == "24h")
         self.assertEqual(continuous.corroborated_by, ("directory.example", "relay-one.example"))
         self.assertEqual(continuous.phone, "+212539946910")
-        self.assertEqual(continuous.address, "118 boulevard Mohammed V, Tanger")
+        self.assertIsNone(continuous.address)
 
-    def test_unpermitted_web_sources_never_enter_the_public_feed(self):
+    def test_factual_synthesis_publishes_after_two_independent_lineages_without_reuse_permission(self):
         records = parse_fixture("24h_source.html", source("a", "a.example", "tanger_24h", reuse=False))
         records += parse_fixture("24h_source.html", source("b", "b.example", "tanger_24h", reuse=False))
-        self.assertEqual(fuse_records(records), [])
+        fused = fuse_records(records)
+        self.assertEqual(len(fused), 1)
+        self.assertEqual(fused[0].source_tier, "multi_source_synthesis")
+        self.assertEqual(set(fused[0].lineage_groups), {"a.example", "b.example"})
+        self.assertTrue(all(not record.republish_allowed for record in records))
+        self.assertIsNone(fused[0].address)
+
+    def test_full_republish_still_requires_reuse_permission_evidence(self):
+        from dataclasses import replace
+        records = parse_fixture("24h_source.html", source("a", "a.example", "tanger_24h", reuse=False))
+        records += parse_fixture("24h_source.html", source("b", "b.example", "tanger_24h", reuse=False))
+        full_republish = [replace(record, extraction_mode="full_republish") for record in records]
+        self.assertEqual(fuse_records(full_republish), [])
+        permitted = [
+            replace(record, extraction_mode="full_republish", republish_allowed=True,
+                    permission_evidence_url="https://rights.example/permission")
+            for record in records
+        ]
+        self.assertEqual(len(fuse_records(permitted)), 1)
 
     def test_conflicting_contacts_are_suppressed_not_chosen(self):
         records = parse_fixture("24h_source.html", source("a", "a.example", "tanger_24h"))
@@ -131,8 +186,8 @@ class FusionTests(unittest.TestCase):
             pharmacy_name="Al-Andalus",
             canonical_key=web.canonical_key,
             duty_type="night",
-            starts_at="2026-12-08T21:00:00+01:00",
-            ends_at="2026-12-09T09:00:00+01:00",
+            starts_at=datetime.combine(TODAY, time(21, 0), TZ).isoformat(),
+            ends_at=datetime.combine(TODAY + timedelta(days=1), time(9, 0), TZ).isoformat(),
             collected_at=GENERATED,
             source_id="governor-circular-2026-12-08",
             source_domain="official.circular",
@@ -141,6 +196,7 @@ class FusionTests(unittest.TestCase):
             republish_allowed=True,
             permission_evidence_url="https://authority.example/reuse",
             official=True,
+            extraction_mode="official_override",
             official_evidence="Circular no. 123",
             reviewed_by="reviewer",
         )
@@ -158,6 +214,21 @@ class ValidationAndPublisherTests(unittest.TestCase):
         self.assertEqual(document.cities["assilah"].status, "unavailable")
         self.assertEqual(document.cities["assilah"].entries, ())
 
+    def test_publisher_publishes_tanger_when_assilah_is_unavailable(self):
+        document = sample_document()
+        self.assertEqual(document.cities["tanger"].status, "available")
+        self.assertEqual(document.cities["assilah"].status, "unavailable")
+        self.assertEqual(document.cities["assilah"].entries, ())
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            manifest = publish_document(document, directory, TODAY, minimum_tanger=5)
+            snapshot = json.loads((directory / "latest.json").read_text(encoding="utf-8"))
+            self.assertEqual(snapshot["cities"]["tanger"]["status"], "available")
+            self.assertGreaterEqual(len(snapshot["cities"]["tanger"]["entries"]), 5)
+            self.assertEqual(snapshot["cities"]["assilah"]["status"], "unavailable")
+            self.assertEqual(snapshot["cities"]["assilah"]["entries"], [])
+            self.assertEqual(manifest.city_status, {"tanger": "available", "assilah": "unavailable"})
+
     def test_overlapping_shift_periods_for_one_pharmacy_are_rejected(self):
         from dataclasses import replace
         document = sample_document()
@@ -166,8 +237,8 @@ class ValidationAndPublisherTests(unittest.TestCase):
         overlapping = replace(
             first,
             duty_type="night",
-            starts_at="2026-12-08T20:00:00+01:00",
-            ends_at="2026-12-09T08:00:00+01:00",
+            starts_at=datetime.combine(TODAY, time(20, 0), TZ).isoformat(),
+            ends_at=datetime.combine(TODAY + timedelta(days=1), time(8, 0), TZ).isoformat(),
         )
         entries = (first, overlapping) + city.entries[1:]
         changed = replace(document, cities={**document.cities, "tanger": replace(city, entries=entries)})
@@ -225,7 +296,7 @@ class SafeTransportTests(unittest.TestCase):
     def test_fetch_uses_user_agent_and_retries_a_transient_timeout(self):
         import requests
 
-        html = (FIXTURES / "24h_source.html").read_text(encoding="utf-8")
+        html = _render_fixture("24h_source.html")
 
         class Response:
             def __init__(self, status_code=200, text=""):
@@ -303,7 +374,7 @@ class BootstrapAndOverrideTests(unittest.TestCase):
             "reuse_permission_confirmed": False,
             "reuse_terms_evidence_url": "https://authority.example/terms",
             "reviewed_by": "human-reviewer",
-            "verified_at": "2026-12-08T12:00:00+01:00",
+            "verified_at": GENERATED,
             "date": TODAY.isoformat(),
             "entries": [],
         }
@@ -315,18 +386,35 @@ class BootstrapAndOverrideTests(unittest.TestCase):
 
 
 class AtomicSourceConfigurationTests(unittest.TestCase):
-    def test_source_registry_keeps_external_publication_disabled_until_rights_are_proven(self):
+    def test_source_registry_activates_tanger_factual_synthesis_without_reuse_permission(self):
         value = json.loads((ROOT.parent / "config" / "sources.json").read_text(encoding="utf-8"))
         self.assertEqual(value["policy"]["extraction_mode"], "factual_synthesis")
         self.assertEqual(
             set(value["policy"]["atomic_fields"]),
             {"name", "phone", "duty_type", "city", "duty_date"},
         )
-        self.assertTrue(value["sources"])
-        self.assertTrue(all(item["extraction_mode"] == "factual_synthesis" for item in value["sources"]))
-        self.assertTrue(all(item["republish_allowed"] is False for item in value["sources"]))
-        self.assertTrue(all(item["permission_evidence_url"] is None for item in value["sources"]))
-        self.assertTrue(value["policy"]["publish_requires_reuse_permission"])
+        self.assertFalse(value["policy"]["factual_synthesis_requires_reuse_permission"])
+        self.assertEqual(
+            set(value["policy"]["reuse_permission_required_modes"]),
+            {"full_republish", "official_override"},
+        )
+        tanger_sources = [item for item in value["sources"] if item["city_slug"] == "tanger" and item["collector"] == "html"]
+        self.assertTrue(tanger_sources)
+        active_tanger_sources = [item for item in tanger_sources if item["enabled"]]
+        self.assertTrue(active_tanger_sources)
+        self.assertTrue(all(item["extraction_mode"] == "factual_synthesis" for item in active_tanger_sources))
+        by_id = {item["source_id"]: item for item in tanger_sources}
+        self.assertFalse(by_id["garde24-tanger"]["enabled"])
+        self.assertFalse(by_id["telecontact-tanger-duty"]["enabled"])
+        excluded = {item["source_id"]: item["reason"] for item in value["policy"]["excluded_automated_sources"]}
+        self.assertIn("prohibit", excluded["garde24-tanger"])
+        self.assertIn("prohibit", excluded["telecontact-tanger-duty"])
+        self.assertTrue(all(item["republish_allowed"] is False for item in tanger_sources))
+        self.assertTrue(all(item["permission_evidence_url"] is None for item in tanger_sources))
+        self.assertEqual(
+            by_id["pharmap-tanger"]["lineage_group"],
+            by_id["tanger-duty-relay"]["lineage_group"],
+        )
         self.assertTrue(any(item["domain"] == "pharmap.ma" and item["city_slug"] == "assilah" for item in value["sources"]))
 
     def test_two_domains_with_one_upstream_lineage_are_not_independent(self):
@@ -348,13 +436,17 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
 
     def test_abbreviated_french_date_is_recognized(self):
         from pharmacie_garde.collectors.base import parse_schedule_date
-        self.assertEqual(parse_schedule_date("Derniere synchronisation - 8 dec. 2026, 04:21"), TODAY)
+        abbreviations = ("janv", "févr", "mars", "avr", "mai", "juin", "juil", "août", "sept", "oct", "nov", "déc")
+        self.assertEqual(
+            parse_schedule_date(f"Derniere synchronisation - {TODAY.day} {abbreviations[TODAY.month - 1]}. {TODAY.year}, 04:21"),
+            TODAY,
+        )
 
 
 class ExtendedCollectorTests(unittest.TestCase):
     def test_pharmap_table_rows_are_extracted_as_atomic_facts(self):
         src = source("pharmap", "pharmap.ma", "html")
-        html = """<html><body><h1>Pharmacies de garde a Tanger - aujourd'hui 8 decembre 2026</h1>
+        html = f"""<html><body><h1>Pharmacies de garde a Tanger - aujourd'hui {TODAY.day} {FR_MONTHS[TODAY.month - 1]} {TODAY.year}</h1>
         <table><tr><th>Pharmacie</th><th>Adresse</th><th>Telephone</th><th>Type</th></tr>
         <tr><td>Pharmacie Test Centre</td><td>Rue de Test, Tanger</td><td>+212539123456</td><td>Jour</td></tr>
         <tr><td>Pharmacie Test Nuit</td><td>Centre, Tanger</td><td>+212539654321</td><td>Nuit</td></tr>
@@ -364,11 +456,38 @@ class ExtendedCollectorTests(unittest.TestCase):
         self.assertEqual(len(records), 2)
         self.assertEqual(records[0].source_name, "pharmap.ma")
 
+    def test_structured_json_schedule_yields_atomic_current_day_facts(self):
+        import json
+        src = source("structured", "structured.example", "html")
+        payload = {
+            "city": {"slug": "tanger"},
+            "latestDate": TODAY.isoformat(),
+            "pharmacies": [{
+                "name": "Pharmacie JSON Test",
+                "phone": "+212539123456",
+                "address": "Centre, Tanger",
+                "shiftType": "day",
+            }],
+        }
+        html = (
+            f"<html><body><h1>Pharmacies de garde à Tanger {_date_label(TODAY)}</h1>"
+            f'<script type="application/json">{json.dumps(payload, ensure_ascii=False)}</script>'
+            "</body></html>"
+        )
+        records = parse_schedule_html(html, src, TODAY)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0].pharmacy_name, "Pharmacie JSON Test")
+        self.assertEqual(records[0].phone, "+212539123456")
+        self.assertEqual(records[0].duty_type, "day")
+        self.assertEqual(records[0].starts_at, datetime.combine(TODAY, time(9, 0), TZ).isoformat())
+        self.assertEqual(records[0].ends_at, datetime.combine(TODAY, time(21, 0), TZ).isoformat())
+        self.assertEqual(records[0].extraction_mode, "factual_synthesis")
+
     def test_stale_source_is_isolated_while_current_peer_continues(self):
         import requests
 
-        current_html = (FIXTURES / "24h_source.html").read_text(encoding="utf-8")
-        stale_html = (FIXTURES / "stale_source.html").read_text(encoding="utf-8")
+        current_html = _render_fixture("24h_source.html")
+        stale_html = _render_fixture("stale_source.html")
 
         class Response:
             def __init__(self, text="", status_code=200):
@@ -406,7 +525,7 @@ class EphemeralPDFTests(unittest.TestCase):
             pdf_path = inbox / "current-duty.pdf"
             pdf_path.write_bytes(b"%PDF-1.4 test fixture")
             page_text = (
-                "Tuesday 8 December 2026\n"
+                f"{_date_label(TODAY)}\n"
                 "Garde 24h/24\n"
                 "Pharmacie Test Centrale +212 5 39 12 34 56\n"
             )
@@ -479,7 +598,7 @@ class EphemeralPDFTests(unittest.TestCase):
             source_name="weekly.example",
         )
         page_text = (
-            "Tuesday 8 December 2026\n"
+            f"{_date_label(TODAY)}\n"
             "Garde 24h/24\n"
             "Pharmacie PDF Centrale +212 5 39 12 34 56\n"
         )

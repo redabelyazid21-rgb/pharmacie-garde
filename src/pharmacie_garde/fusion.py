@@ -29,6 +29,14 @@ def _aware_datetime(value: str) -> datetime:
     return parsed
 
 
+def _has_reuse_permission(record: CollectedRecord) -> bool:
+    return bool(
+        record.republish_allowed
+        and record.permission_evidence_url
+        and record.permission_evidence_url.startswith("https://")
+    )
+
+
 def _same_pharmacy(left: CollectedRecord, right: CollectedRecord) -> bool:
     if left.canonical_key and left.canonical_key == right.canonical_key:
         return True
@@ -63,11 +71,10 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
     official_records = [
         record for record in records
         if record.official
-        and record.republish_allowed
+        and record.extraction_mode == "official_override"
+        and _has_reuse_permission(record)
         and record.official_evidence
         and record.reviewed_by
-        and record.permission_evidence_url
-        and record.permission_evidence_url.startswith("https://")
     ]
     official_keys = {(record.city_slug, record.canonical_key) for record in official_records}
     output: list[DutyEntry] = []
@@ -98,9 +105,13 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
     for record in records:
         if record.official or (record.city_slug, record.canonical_key) in official_keys:
             continue
-        if not record.republish_allowed:
-            continue
-        if not record.permission_evidence_url or not record.permission_evidence_url.startswith("https://"):
+        if record.extraction_mode == "factual_synthesis":
+            # Only atomic public facts are carried into DutyEntry; no source prose or raw content.
+            pass
+        elif record.extraction_mode == "full_republish" and _has_reuse_permission(record):
+            pass
+        else:
+            # Unknown modes and official overrides without the separately reviewed path fail closed.
             continue
         if not record.source_url.startswith("https://"):
             continue
@@ -129,7 +140,14 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
                 continue
 
             phone, phone_conflict = _merge_contact([normalize_phone(record.phone) for record in group])
-            address, address_conflict = _merge_contact([record.address for record in group])
+            # Factual synthesis may publish only name, phone, duty type, city and date.
+            # Addresses are retained only when an explicitly permissioned full republication
+            # source contributes them to the corroborated cluster.
+            address_records = [
+                record for record in group
+                if record.extraction_mode in {"full_republish", "official_override"}
+            ]
+            address, address_conflict = _merge_contact([record.address for record in address_records])
             names = {record.pharmacy_name.strip().casefold() for record in group if record.pharmacy_name.strip()}
             first = sorted(group, key=lambda item: (item.pharmacy_name.casefold(), item.source_id))[0]
             verified_at = max(

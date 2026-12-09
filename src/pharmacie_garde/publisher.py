@@ -45,7 +45,9 @@ def publish_document(document: FeedDocument, directory: Path, expected_date: dat
         latest_file="latest.json",
         size_bytes=len(latest_bytes),
         sha256=digest,
-        status="available",
+        # Tanger is the configured publication gate; unavailable Assilah must not
+        # downgrade a valid Tanger feed or prevent its atomic publication.
+        status="available" if document.cities["tanger"].status == "available" else "unavailable",
         city_status={slug: city.status for slug, city in document.cities.items()},
         source_ids=tuple(sorted({source for entry in all_entries for source in entry.source_ids})),
     )

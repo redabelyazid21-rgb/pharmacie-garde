@@ -186,3 +186,4 @@ class CollectedRecord:
     reviewed_by: str | None = None
     source_name: str | None = None
     lineage_group: str | None = None
+    extraction_mode: str = "factual_synthesis"

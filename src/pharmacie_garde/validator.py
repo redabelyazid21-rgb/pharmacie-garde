@@ -36,7 +36,8 @@ def validate_document(document: FeedDocument, expected_date: date, minimum_tange
         raise ValueError("generated_at does not fall on today's Morocco-local date")
     if set(document.cities) != REQUIRED_CITIES:
         raise ValueError("feed must contain exactly Tanger and Assilah city objects")
-    # The production publisher must never publish an empty/undersized Tanger feed.
+    # Tanger is the production launch gate. Assilah is validated independently below:
+    # an unavailable Assilah object is valid and never blocks an otherwise valid Tanger feed.
     tanger = document.cities["tanger"]
     if tanger.status != "available" or len(tanger.entries) < minimum_tanger:
         raise ValueError(

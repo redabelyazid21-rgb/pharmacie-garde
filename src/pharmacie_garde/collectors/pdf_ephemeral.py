@@ -99,6 +99,7 @@ def _records_from_text(
             phone=phone,
             source_name=source.source_name or source.domain,
             lineage_group=source.lineage_group,
+            extraction_mode=source.extraction_mode,
         ))
 
     if not output:
@@ -201,7 +202,7 @@ class EphemeralPDFCollector:
                 path.unlink(missing_ok=True)
 
         for source in self.sources:
-            if not source.enabled or source.collector != "pdf" or source.extraction_mode != "factual_synthesis":
+            if not source.enabled or source.collector != "pdf" or source.extraction_mode not in {"factual_synthesis", "full_republish"}:
                 continue
             for url in source.pdf_urls:
                 path: Path | None = None
@@ -242,7 +243,7 @@ class EphemeralPDFCollector:
                         enabled=True,
                         republish_allowed=source.republish_allowed,
                         permission_evidence_url=source.permission_evidence_url,
-                        extraction_mode="factual_synthesis",
+                        extraction_mode=source.extraction_mode,
                         pdf_urls=(url,),
                         lineage_group=source.lineage_group,
                         source_name=source.source_name or source.domain,

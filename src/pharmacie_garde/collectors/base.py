@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import re
 import time
@@ -164,14 +165,15 @@ def parse_schedule_date(text: str) -> date | None:
 
 
 def _duty_type(text: str) -> str | None:
-    value = (text or "").lower().replace(" ", "")
-    if "24h/24" in value or "24h" in value or "24heures" in value:
+    value = (text or "").casefold()
+    value = re.sub(r"mise\s+[aà]\s*jour|mise\s+jour|aujourd'hui", " ", value)
+    if re.search(r"\b24\s*h(?:\s*/\s*24)?\b|\b24\s*heures?\b", value):
         return "24h"
-    if "nuit" in value or "night" in value:
+    if re.search(r"\b(?:nuit|night)\b", value):
         return "night"
-    if "weekend" in value or "week-end" in value:
+    if re.search(r"\b(?:week\s*-?\s*end)\b", value):
         return "weekend"
-    if "jour" in value or "day" in value:
+    if re.search(r"\b(?:jour|day)\b", value):
         return "day"
     return None
 
@@ -281,7 +283,74 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
             address=(address or "").strip() or None,
             source_name=source.source_name or source.domain,
             lineage_group=source.lineage_group,
+            extraction_mode=source.extraction_mode,
         ))
+
+    # Structured first-party data is preferred when a source exposes an explicit,
+    # dated pharmacy list (for example an application/json pharmacies payload).
+    # Only the required atomic public facts are retained; the source document is not.
+    structured_count = 0
+    for script in soup.find_all("script", type="application/json"):
+        raw = script.string or script.get_text()
+        if not raw:
+            continue
+        try:
+            payload = json.loads(raw)
+        except (TypeError, ValueError):
+            continue
+        if not isinstance(payload, dict) or not isinstance(payload.get("pharmacies"), list):
+            continue
+        page_city = payload.get("city")
+        page_city_slug = page_city.get("slug") if isinstance(page_city, dict) else None
+        if page_city_slug and page_city_slug != source.city_slug:
+            continue
+        payload_date = parse_schedule_date(str(payload.get("latestDate", "")))
+        if payload_date != today:
+            continue
+        for item in payload["pharmacies"]:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or "").strip()
+            duty = str(item.get("shiftType") or "").strip().casefold()
+            if not name or duty not in {"day", "night", "24h", "weekend"}:
+                continue
+            try:
+                key = normalize_name(name)
+                start, end = _time_range(page_text, duty, today)
+            except (TypeError, ValueError):
+                continue
+            phone = extract_phone(str(item.get("phone") or ""))
+            address = str(item.get("address") or "").strip() or None
+            identity = (key, duty, start, end)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            record_id = hashlib.sha256(
+                f"{source.source_id}|{today.isoformat()}|{key}|{duty}|{start}|{end}".encode()
+            ).hexdigest()
+            output.append(CollectedRecord(
+                city_slug=source.city_slug,
+                pharmacy_name=name if re.search(r"(?i)pharmacie|pharmacy", name) else f"Pharmacie {name}",
+                canonical_key=key,
+                duty_type=duty,
+                starts_at=start,
+                ends_at=end,
+                collected_at=collected_at,
+                source_id=source.source_id,
+                source_domain=source.domain,
+                source_url=source.url,
+                source_record_id=record_id,
+                republish_allowed=source.republish_allowed,
+                permission_evidence_url=source.permission_evidence_url,
+                phone=phone,
+                address=address,
+                source_name=source.source_name or source.domain,
+                lineage_group=source.lineage_group,
+                extraction_mode=source.extraction_mode,
+            ))
+            structured_count += 1
+    if structured_count:
+        return output
 
     # Semantic cards: relay, aggregator and business-directory layouts.
     for card in _candidate_cards(soup):

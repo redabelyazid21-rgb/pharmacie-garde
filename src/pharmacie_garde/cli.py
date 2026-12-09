@@ -33,7 +33,11 @@ def _load_config():
             collector=item["collector"],
             url=item["url"],
             enabled=bool(item.get("enabled", False)),
-            republish_allowed=bool(item.get("republish_allowed", False)),
+            republish_allowed=(
+                bool(item.get("republish_allowed", False))
+                if item.get("extraction_mode", "factual_synthesis") != "factual_synthesis"
+                else False
+            ),
             permission_evidence_url=item.get("permission_evidence_url"),
             extraction_mode=item.get("extraction_mode", "factual_synthesis"),
             pdf_urls=tuple(item.get("pdf_urls", [])),
@@ -89,7 +93,7 @@ def sync() -> int:
     # Every collector handles its own source failures; one bad page never cancels peers.
     html_sources = [
         source for source in sources
-        if source.collector != "pdf" and source.extraction_mode == "factual_synthesis"
+        if source.collector != "pdf" and source.extraction_mode in {"factual_synthesis", "full_republish"}
     ]
     records.extend(BaseCollector(html_sources).collect(today))
     from pharmacie_garde.collectors.pdf_ephemeral import EphemeralPDFCollector
