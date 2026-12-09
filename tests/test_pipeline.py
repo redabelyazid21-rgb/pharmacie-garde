@@ -214,6 +214,18 @@ class ValidationAndPublisherTests(unittest.TestCase):
         self.assertEqual(document.cities["assilah"].status, "unavailable")
         self.assertEqual(document.cities["assilah"].entries, ())
 
+    def test_service_notice_discloses_missing_24h_consensus(self):
+        document = sample_document()
+        day_entries = [
+            entry for entry in document.cities["tanger"].entries
+            if entry.duty_type != "24h"
+        ]
+        day_only = build_document(day_entries, TODAY.isoformat(), GENERATED)
+        self.assertEqual(day_only.cities["tanger"].status, "available")
+        self.assertIn("no current 24h entries met", day_only.service_notice)
+        self.assertIn("not evidence that no 24h pharmacy exists", day_only.service_notice)
+        self.assertIn("Call the pharmacy before travelling", day_only.service_notice)
+
     def test_publisher_publishes_tanger_when_assilah_is_unavailable(self):
         document = sample_document()
         self.assertEqual(document.cities["tanger"].status, "available")

@@ -99,3 +99,8 @@ Consumers must verify SHA-256 and compare `date` with the current Morocco-local 
 ## Citizen safety
 
 Display: **Call the pharmacy before travelling, especially at night.** The feed is informational; it is not real-time confirmation of opening and does not confirm medicine stock.
+
+
+## service_notice
+
+The top-level service_notice always advises users to call the pharmacy before travelling and clarifies that a listing is not real-time confirmation of opening or medicine stock. When no 24h entry meets the current independent-lineage threshold, the notice explicitly states that 24h coverage is not verified in the feed and that its absence is not proof that no 24h pharmacy exists.

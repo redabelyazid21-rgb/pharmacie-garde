@@ -52,7 +52,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -91,7 +91,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -130,7 +130,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -169,7 +169,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -208,7 +208,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -249,7 +249,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -288,7 +288,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -327,7 +327,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -366,7 +366,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -405,7 +405,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -444,7 +444,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -483,7 +483,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -522,7 +522,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -561,7 +561,7 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         },
         {
           "address": null,
@@ -600,20 +600,20 @@
             "sahha.ma"
           ],
           "starts_at": "2026-12-09T09:00:00+01:00",
-          "verified_at": "2026-12-09T13:23:06.383950+00:00"
+          "verified_at": "2026-12-09T13:26:20.443777+00:00"
         }
       ],
       "source_tier": "multi_source_synthesis",
       "status": "available",
       "unavailable_reason": null,
-      "verified_at": "2026-12-09T13:23:06.383950+00:00"
+      "verified_at": "2026-12-09T13:26:20.443777+00:00"
     }
   },
   "date": "2026-12-09",
-  "generated_at": "2026-12-09T14:23:02.837540+01:00",
+  "generated_at": "2026-12-09T14:26:17.114305+01:00",
   "schema_version": "1.0.0",
-  "service_notice": "Call the pharmacy before travelling, especially at night. A duty listing is not real-time confirmation of opening or medicine stock.",
+  "service_notice": "Coverage note: no current 24h entries met the two-independent-lineage publication threshold. Their absence from this feed is not evidence that no 24h pharmacy exists. Call the pharmacy before travelling, especially at night. A duty listing is not real-time confirmation of opening or medicine stock.",
   "source_tier": "multi_source_synthesis",
   "timezone": "Africa/Casablanca",
-  "verified_at": "2026-12-09T13:23:06.383950+00:00"
+  "verified_at": "2026-12-09T13:26:20.443777+00:00"
 }

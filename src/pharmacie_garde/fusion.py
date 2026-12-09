@@ -215,10 +215,24 @@ def build_document(
         )
     all_tiers = {item.source_tier for item in entries}
     tier = next(iter(all_tiers)) if len(all_tiers) == 1 else None
+    tanger_entries = cities["tanger"].entries
+    has_24h = any(item.duty_type == "24h" for item in tanger_entries)
+    service_notice = (
+        "Call the pharmacy before travelling, especially at night. "
+        "A duty listing is not real-time confirmation of opening or medicine stock."
+    )
+    if cities["tanger"].status == "available" and not has_24h:
+        service_notice = (
+            "Coverage note: no current 24h entries met the two-independent-lineage publication threshold. "
+            "Their absence from this feed is not evidence that no 24h pharmacy exists. "
+            "Call the pharmacy before travelling, especially at night. "
+            "A duty listing is not real-time confirmation of opening or medicine stock."
+        )
     return FeedDocument(
         date=feed_date,
         generated_at=generated_at,
         cities=cities,
         source_tier=tier,
         verified_at=max((item.verified_at for item in entries), default=None),
+        service_notice=service_notice,
     )

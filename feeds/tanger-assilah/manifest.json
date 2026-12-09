@@ -4,11 +4,11 @@
     "tanger": "available"
   },
   "date": "2026-12-09",
-  "generated_at": "2026-12-09T14:23:02.837540+01:00",
+  "generated_at": "2026-12-09T14:26:17.114305+01:00",
   "latest_file": "latest.json",
   "schema_version": "1.0.0",
-  "sha256": "74045d09fe985b061ea4149ad294771aad59a32168d107df667cfb5ee0a5dc7f",
-  "size_bytes": 20490,
+  "sha256": "be7e0a27f5fe8e4cb623730cd279ca4e7c9db2443f1557e41092246b2978e573",
+  "size_bytes": 20657,
   "source_ids": [
     "aidoctor-tanger",
     "sahha-tanger-duty"
