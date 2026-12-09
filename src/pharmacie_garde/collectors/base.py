@@ -41,6 +41,7 @@ class SourceConfig:
     pdf_urls: tuple[str, ...] = ()
     lineage_group: str | None = None
     source_name: str | None = None
+    verification_role: str | None = None
 
 
 class BaseCollector(ABC):
@@ -284,6 +285,7 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
             source_name=source.source_name or source.domain,
             lineage_group=source.lineage_group,
             extraction_mode=source.extraction_mode,
+            verification_role=source.verification_role,
         ))
 
     # Structured first-party data is preferred when a source exposes an explicit,
@@ -347,6 +349,7 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
                 source_name=source.source_name or source.domain,
                 lineage_group=source.lineage_group,
                 extraction_mode=source.extraction_mode,
+                verification_role=source.verification_role,
             ))
             structured_count += 1
     if structured_count:

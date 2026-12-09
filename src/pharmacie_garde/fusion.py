@@ -2,11 +2,14 @@ from __future__ import annotations
 
 from collections import defaultdict
 from datetime import datetime, timezone
+import re
+from zoneinfo import ZoneInfo
 
-from pharmacie_garde.models import CityFeed, CollectedRecord, DutyEntry, FeedDocument
-from pharmacie_garde.normalize import normalize_phone
+from pharmacie_garde.models import CityFeed, CollectedRecord, DutyEntry, FeedDocument, TIMEZONE
+from pharmacie_garde.normalize import normalize_name, normalize_phone
 
 CITY_NAMES = {"tanger": "Tanger", "assilah": "Assilah"}
+TZ = ZoneInfo(TIMEZONE)
 
 
 def _merge_contact(values: list[str | None]) -> tuple[str | None, bool]:
@@ -45,6 +48,24 @@ def _same_pharmacy(left: CollectedRecord, right: CollectedRecord) -> bool:
     return bool(left_phone and right_phone and left_phone == right_phone)
 
 
+def _verification_name_key(record: CollectedRecord) -> str:
+    # Some directory rows append an Arabic display alias after the Latin pharmacy name.
+    # Compare the normalized Latin identity on both sources, while requiring the phone too.
+    latin_name = re.sub(r"[\u0600-\u06FF]+", " ", record.pharmacy_name)
+    return normalize_name(latin_name)
+
+
+def _verification_identity_matches(left: CollectedRecord, right: CollectedRecord) -> bool:
+    try:
+        left_name = _verification_name_key(left)
+        right_name = _verification_name_key(right)
+    except (TypeError, ValueError):
+        return False
+    left_phone = normalize_phone(left.phone)
+    right_phone = normalize_phone(right.phone)
+    return bool(left_name and left_name == right_name and left_phone and right_phone and left_phone == right_phone)
+
+
 def _clusters(records: list[CollectedRecord]) -> list[list[CollectedRecord]]:
     """Connected components using normalized pharmacy name OR canonical Moroccan phone."""
     remaining = set(range(len(records)))
@@ -67,7 +88,7 @@ def _clusters(records: list[CollectedRecord]) -> list[list[CollectedRecord]]:
 
 
 def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
-    """Publish only same-window factual observations confirmed by independent lineages."""
+    """Publish independent-lineage consensus and explicitly corroborated Tanger 24h/night entries."""
     official_records = [
         record for record in records
         if record.official
@@ -124,6 +145,74 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
             record.ends_at,
         )].append(record)
 
+    verified_identities: set[tuple[str, str, str, str, str]] = set()
+    for window_key, observations in windows.items():
+        if window_key[0] != "tanger" or window_key[1] not in {"24h", "night"}:
+            continue
+        local_duty_date = _aware_datetime(window_key[2]).astimezone(TZ).date()
+        match_groups: dict[tuple[str, str], dict[tuple[str, str, str], CollectedRecord]] = defaultdict(dict)
+        primaries = [record for record in observations if record.verification_role == "primary_extraction"]
+        corroborators = [record for record in observations if record.verification_role == "verification_corroborator"]
+        for primary in primaries:
+            if primary.extraction_mode != "factual_synthesis" or not primary.source_url.startswith("https://"):
+                continue
+            if primary.city_slug != "tanger" or _aware_datetime(primary.collected_at).astimezone(TZ).date() != local_duty_date:
+                continue
+            primary_phone = normalize_phone(primary.phone)
+            if not primary_phone:
+                continue
+            for corroborator in corroborators:
+                if corroborator.extraction_mode != "factual_synthesis" or not corroborator.source_url.startswith("https://"):
+                    continue
+                if corroborator.city_slug != primary.city_slug or corroborator.source_domain.strip().lower() == primary.source_domain.strip().lower():
+                    continue
+                if not primary.lineage_group or primary.lineage_group.strip().casefold() != (corroborator.lineage_group or "").strip().casefold():
+                    continue
+                if _aware_datetime(corroborator.collected_at).astimezone(TZ).date() != local_duty_date:
+                    continue
+                if not _verification_identity_matches(primary, corroborator):
+                    continue
+                identity = (primary.canonical_key, primary_phone)
+                for record in (primary, corroborator):
+                    match_groups[identity][(record.source_domain.lower(), record.source_id, record.source_record_id)] = record
+
+        for (canonical_key, phone), indexed in match_groups.items():
+            group = list(indexed.values())
+            domains = tuple(sorted({record.source_domain.strip().lower() for record in group if record.source_domain.strip()}))
+            source_ids = tuple(sorted({record.source_id for record in group}))
+            if len(domains) < 2 or len(source_ids) < 2:
+                continue
+            primary = sorted(
+                (record for record in group if record.verification_role == "primary_extraction"),
+                key=lambda item: (item.pharmacy_name.casefold(), item.source_id),
+            )[0]
+            verified_at = max(
+                (_aware_datetime(record.collected_at) for record in group),
+                key=lambda item: item.astimezone(timezone.utc),
+            ).astimezone(timezone.utc).isoformat()
+            names = {_verification_name_key(record) for record in group}
+            output.append(DutyEntry(
+                city_slug=window_key[0],
+                pharmacy_name=primary.pharmacy_name,
+                canonical_key=canonical_key,
+                duty_type=window_key[1],
+                starts_at=window_key[2],
+                ends_at=window_key[3],
+                verified_at=verified_at,
+                source_tier="corroborated_syndicate_schedule",
+                verification_status="verified",
+                phone=phone,
+                address=None,
+                corroborated_by=domains,
+                source_ids=source_ids,
+                source_urls=tuple(sorted({record.source_url for record in group})),
+                source_record_ids=tuple(sorted({record.source_record_id for record in group})),
+                contact_warnings=("name_variant_normalized",) if len(names) > 1 else (),
+                sources=tuple(sorted({record.source_name or record.source_domain for record in group})),
+                lineage_groups=tuple(sorted({record.lineage_group for record in group if record.lineage_group})),
+            ))
+            verified_identities.add((window_key[0], phone, window_key[1], window_key[2], window_key[3]))
+
     for window_key, observations in windows.items():
         for group in _clusters(observations):
             domains = tuple(sorted({
@@ -150,6 +239,9 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
             address, address_conflict = _merge_contact([record.address for record in address_records])
             names = {record.pharmacy_name.strip().casefold() for record in group if record.pharmacy_name.strip()}
             first = sorted(group, key=lambda item: (item.pharmacy_name.casefold(), item.source_id))[0]
+            identity = (window_key[0], normalize_phone(first.phone) or "", window_key[1], window_key[2], window_key[3])
+            if identity in verified_identities:
+                continue
             verified_at = max(
                 (_aware_datetime(record.collected_at) for record in group),
                 key=lambda item: item.astimezone(timezone.utc),
@@ -223,7 +315,7 @@ def build_document(
     )
     if cities["tanger"].status == "available" and not has_24h:
         service_notice = (
-            "Coverage note: no current 24h entries met the two-independent-lineage publication threshold. "
+            "Coverage note: no current 24h entries met the current verification threshold. "
             "Their absence from this feed is not evidence that no 24h pharmacy exists. "
             "Call the pharmacy before travelling, especially at night. "
             "A duty listing is not real-time confirmation of opening or medicine stock."

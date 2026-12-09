@@ -18,9 +18,10 @@ Public HTML and transient PDFs are used only to extract the atomic fields `name`
 Publication behavior is mode-specific:
 
 - factual_synthesis emits only the atomic public facts name, phone, duty_type, city and duty_date. It does not republish page prose, HTML, layout, images, addresses or PDF bytes. It does not require republish_allowed: true or a permission_evidence_url.
-- A factual observation is publishable only when the source is current for the exact Africa/Casablanca date and is corroborated for the same normalized pharmacy identity, duty type and exact time window by at least two distinct source domains and at least two explicitly independent lineage_group values.
+- Standard factual_synthesis publication requires the exact current Africa/Casablanca date, the same normalized pharmacy identity, duty type and exact time window, two distinct source domains and at least two explicitly independent lineage_group values.
+- Exception for Tanger 24h/night only: a record from the configured primary extraction source can be published when the enabled verification corroborator matches the normalized Latin pharmacy name, canonical Moroccan phone, city, duty type, Morocco-local date and exact window across a distinct HTTPS domain. The resulting row uses source_tier corroborated_syndicate_schedule and verification_status verified. Both observations retain their shared upstream lineage as one lineage; they are not counted as independent lineage votes. The exception does not apply to day duties, Assilah, disabled sources, stale observations, missing phones or conflicting names/phones.
 - full_republish and official_override remain fail-closed: they require republish_allowed: true and a documented HTTPS permission_evidence_url. Official overrides additionally require a primary circular, reviewer and human-review evidence.
-- Known mirrors of the same upstream schedule are one lineage, not independent votes. Sources whose published terms prohibit automated extraction are excluded from the collector registry (currently Garde24 and Telecontact). In Tanger, tanger-duty-relay and pharmap-tanger share the syndicat-pharmaciens-officine-tanger lineage and cannot corroborate each other.
+- Known mirrors of the same upstream schedule are one lineage, not independent votes. Sources whose published terms prohibit automated extraction are excluded from the collector registry (currently Garde24 and Telecontact). In Tanger, tanger-duty-relay is explicitly configured as primary_extraction and pharmap-tanger as verification_corroborator. Their shared syndicat-pharmaciens-officine-tanger lineage cannot satisfy the generic independent-lineage quorum, but the designated 24h/night cross-check may verify a row under the separate corroborated_syndicate_schedule tier.
 
 The source registry enables current Tanger factual-synthesis collectors. Assilah is evaluated independently and remains unavailable with entries: [] until its own current data satisfy the required independent-source quorum. Assilah availability does not gate Tanger publication, and Tanger data are never inferred into Assilah.
 
@@ -51,26 +52,28 @@ An unavailable city has an empty `entries` list and a non-empty reason. Tanger r
 | duty_type | enum | `day`, `night`, `24h`, `weekend`, `holiday` |
 | starts_at / ends_at | RFC 3339 | Timezone-aware; end strictly after start |
 | verified_at | RFC 3339 | Must be UTC |
-| source_tier | enum | `official_override` or `multi_source_synthesis` |
+| source_tier | enum | `official_override`, `multi_source_synthesis` or `corroborated_syndicate_schedule` |
 | phone | string/null | Canonical Moroccan `+212XXXXXXXXX` or null |
+| verification_status | string/null | `verified` only for `corroborated_syndicate_schedule`; omitted for other tiers |
 | address | string/null | Source-supported address; disagreements are suppressed |
 | corroborated_by | string[] | Distinct source domains |
 | sources | string[] | Source names/domains |
-| lineage_groups | string[] | Distinct configured source lineages |
+| lineage_groups | string[] | Configured source lineage(s); corroborated_syndicate_schedule records the single shared upstream lineage |
 | source_ids | string[] | Source registry identifiers |
 | source_urls | string[] | HTTPS source URLs; local PDF provenance is not publishable by default |
 | source_record_ids | string[] | Stable observation hashes |
 | official_evidence / reviewed_by | string/null | Required for official override |
 | contact_warnings | string[] | Non-sensitive field-conflict warnings |
 
-Factual synthesis requires at least two distinct source domains and two explicitly configured, independent lineage groups confirming the same city, normalized pharmacy identity (name or canonical phone), duty type and exact interval on the current Morocco-local date. It does not require reuse-permission evidence because only the five atomic public facts are emitted. Known mirrors of one upstream schedule must use the same lineage_group; in Tanger the relay and Pharmap mirror share one group. Records with an unset lineage are not independent. Distinct hostnames alone do not prove independent origin. full_republish and official_override continue to require republish_allowed: true plus a documented HTTPS permission-evidence URL.
+Standard factual_synthesis publication requires at least two distinct source domains and two explicitly configured independent lineage groups confirming the same city, normalized pharmacy identity, duty type and exact interval on the current Morocco-local date. The explicit Tanger 24h/night primary-corroborator exception instead requires an exact normalized name plus canonical phone match, same city, duty type, duty window and current local date across the configured primary and corroborator on two distinct HTTPS domains. That row is tagged verification_status verified and source_tier corroborated_syndicate_schedule; its shared upstream lineage is stored once and is not counted as an independent vote. The exception does not apply to day duties or Assilah. Both factual_synthesis paths do not require reuse-permission evidence because only atomic public facts are emitted. Records with an unset lineage are not independent. Distinct hostnames alone do not prove independent origin. full_republish and official_override continue to require republish_allowed: true plus a documented HTTPS permission-evidence URL.
 
 Conflicting phone/address fields are suppressed. The validator rejects overlapping duty windows for the same pharmacy, even when duty labels differ.
 
 ## source_tier
 
 - `official_override`: human-reviewed primary official circular with circular reference, HTTPS evidence URL, reviewer, verification timestamp and documented reuse permission.
-- multi_source_synthesis: current atomic factual observations from at least two independent, explicitly configured source lineages and two source domains that agree on identity and exact duty window. This mode does not require reuse permission. verified_at is UTC.
+- `multi_source_synthesis`: current atomic factual observations from at least two independent, explicitly configured source lineages and two source domains that agree on identity and exact duty window. This mode does not require reuse permission. verified_at is UTC.
+- corroborated_syndicate_schedule: Tanger-only 24h/night observations with an exact normalized-name and canonical-phone match between the configured primary relay and active verification corroborator on the current Morocco-local date and exact window. Requires two distinct HTTPS source domains, one shared lineage_group, and verification_status verified. The shared schedule lineage is not represented as two independent votes.
 
 A secondary relay is never described as official solely because it attributes its data to a union or public body. Factual synthesis does not permit crawling where robots policy or access restrictions disallow it.
 
@@ -103,4 +106,4 @@ Display: **Call the pharmacy before travelling, especially at night.** The feed 
 
 ## service_notice
 
-The top-level service_notice always advises users to call the pharmacy before travelling and clarifies that a listing is not real-time confirmation of opening or medicine stock. When no 24h entry meets the current independent-lineage threshold, the notice explicitly states that 24h coverage is not verified in the feed and that its absence is not proof that no 24h pharmacy exists.
+The top-level service_notice always advises users to call the pharmacy before travelling and clarifies that a listing is not real-time confirmation of opening or medicine stock. When no 24h entry meets the applicable current verification threshold, the notice explicitly states that 24h coverage is not verified in the feed and that its absence is not proof that no 24h pharmacy exists.

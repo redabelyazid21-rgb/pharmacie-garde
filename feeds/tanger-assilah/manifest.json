@@ -4,14 +4,16 @@
     "tanger": "available"
   },
   "date": "2026-12-09",
-  "generated_at": "2026-12-09T14:26:17.114305+01:00",
+  "generated_at": "2026-12-09T14:59:07.596604+01:00",
   "latest_file": "latest.json",
   "schema_version": "1.0.0",
-  "sha256": "be7e0a27f5fe8e4cb623730cd279ca4e7c9db2443f1557e41092246b2978e573",
-  "size_bytes": 20657,
+  "sha256": "ccf9c66f5372055c0a2cbaaa5e1e801603cd8d9244f345ef3d67daf2ae98fe84",
+  "size_bytes": 31597,
   "source_ids": [
     "aidoctor-tanger",
-    "sahha-tanger-duty"
+    "pharmap-tanger",
+    "sahha-tanger-duty",
+    "tanger-duty-relay"
   ],
   "status": "available"
 }

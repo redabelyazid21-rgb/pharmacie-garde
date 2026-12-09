@@ -53,7 +53,7 @@ def _render_fixture(filename: str) -> str:
     )
 
 
-def source(source_id: str, domain: str, collector: str, reuse: bool = True, lineage_group: str | None = None) -> SourceConfig:
+def source(source_id: str, domain: str, collector: str, reuse: bool = True, lineage_group: str | None = None, verification_role: str | None = None) -> SourceConfig:
     return SourceConfig(
         source_id=source_id,
         domain=domain,
@@ -66,6 +66,7 @@ def source(source_id: str, domain: str, collector: str, reuse: bool = True, line
         extraction_mode="factual_synthesis",
         lineage_group=lineage_group or domain,
         source_name=domain,
+        verification_role=verification_role,
     )
 
 
@@ -153,6 +154,77 @@ class FusionTests(unittest.TestCase):
         self.assertEqual(set(fused[0].lineage_groups), {"a.example", "b.example"})
         self.assertTrue(all(not record.republish_allowed for record in records))
         self.assertIsNone(fused[0].address)
+
+    def test_primary_24h_is_verified_by_same_lineage_corroborator_and_published_with_day_entries(self):
+        primary = parse_fixture("24h_source.html", source(
+            "tanger-duty-relay", "pharmaciedegarde-tanger.com", "html", reuse=False,
+            lineage_group="syndicat-pharmaciens-officine-tanger", verification_role="primary_extraction",
+        ))
+        corroborator = parse_fixture("24h_source.html", source(
+            "pharmap-tanger", "pharmap.ma", "html", reuse=False,
+            lineage_group="syndicat-pharmaciens-officine-tanger", verification_role="verification_corroborator",
+        ))
+        day_primary = parse_fixture("day_source.html", source("day-primary", "aidoctor.example", "html", lineage_group="aidoctor.ma"))
+        day_secondary = parse_fixture("day_source.html", source("day-secondary", "sahha.example", "html", lineage_group="sahha.ma"))
+
+        entries = fuse_records(primary + corroborator + day_primary + day_secondary)
+        continuous = [entry for entry in entries if entry.duty_type == "24h"]
+        daytime = [entry for entry in entries if entry.duty_type == "day"]
+        self.assertEqual(len(continuous), 1)
+        self.assertEqual(len(daytime), 5)
+        self.assertEqual(continuous[0].verification_status, "verified")
+        self.assertEqual(continuous[0].source_tier, "corroborated_syndicate_schedule")
+        self.assertEqual(continuous[0].phone, "+212539946910")
+        self.assertEqual(set(continuous[0].corroborated_by), {"pharmaciedegarde-tanger.com", "pharmap.ma"})
+        self.assertEqual(continuous[0].lineage_groups, ("syndicat-pharmaciens-officine-tanger",))
+
+        document = build_document(entries, TODAY.isoformat(), GENERATED)
+        validate_document(document, TODAY, minimum_tanger=5)
+        with tempfile.TemporaryDirectory() as temp:
+            directory = Path(temp)
+            publish_document(document, directory, TODAY, minimum_tanger=5)
+            snapshot = json.loads((directory / "latest.json").read_text(encoding="utf-8"))
+            published_24h = [item for item in snapshot["cities"]["tanger"]["entries"] if item["duty_type"] == "24h"]
+            self.assertEqual(len(published_24h), 1)
+            self.assertEqual(published_24h[0]["verification_status"], "verified")
+            self.assertEqual(snapshot["cities"]["assilah"]["status"], "unavailable")
+            self.assertEqual(snapshot["cities"]["assilah"]["entries"], [])
+
+    def test_primary_verification_rejects_phone_mismatch_and_stale_observation(self):
+        from dataclasses import replace
+        primary = parse_fixture("24h_source.html", source(
+            "primary", "relay.example", "html", reuse=False, lineage_group="syndicate",
+            verification_role="primary_extraction",
+        ))[0]
+        corroborator = parse_fixture("24h_source.html", source(
+            "corroborator", "pharmap.example", "html", reuse=False, lineage_group="syndicate",
+            verification_role="verification_corroborator",
+        ))[0]
+        self.assertEqual(fuse_records([primary, replace(corroborator, phone="+212539000001")]), [])
+        stale_collected_at = datetime.combine(TODAY - timedelta(days=1), time(10, 0), TZ).isoformat()
+        self.assertEqual(fuse_records([primary, replace(corroborator, collected_at=stale_collected_at)]), [])
+
+    def test_primary_night_duty_is_verified_for_current_morocco_local_window(self):
+        from dataclasses import replace
+        primary = parse_fixture("24h_source.html", source(
+            "night-primary", "pharmaciedegarde-tanger.com", "html", reuse=False,
+            lineage_group="syndicat-pharmaciens-officine-tanger", verification_role="primary_extraction",
+        ))[0]
+        corroborator = parse_fixture("24h_source.html", source(
+            "night-corroborator", "pharmap.ma", "html", reuse=False,
+            lineage_group="syndicat-pharmaciens-officine-tanger", verification_role="verification_corroborator",
+        ))[0]
+        night_start = datetime.combine(TODAY, time(21, 0), TZ).isoformat()
+        night_end = datetime.combine(TODAY + timedelta(days=1), time(9, 0), TZ).isoformat()
+        records = [
+            replace(primary, duty_type="night", starts_at=night_start, ends_at=night_end),
+            replace(corroborator, duty_type="night", starts_at=night_start, ends_at=night_end),
+        ]
+        entries = fuse_records(records)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].duty_type, "night")
+        self.assertEqual(entries[0].verification_status, "verified")
+        self.assertEqual(entries[0].source_tier, "corroborated_syndicate_schedule")
 
     def test_full_republish_still_requires_reuse_permission_evidence(self):
         from dataclasses import replace
@@ -423,6 +495,9 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
         self.assertIn("prohibit", excluded["telecontact-tanger-duty"])
         self.assertTrue(all(item["republish_allowed"] is False for item in tanger_sources))
         self.assertTrue(all(item["permission_evidence_url"] is None for item in tanger_sources))
+        self.assertEqual(by_id["tanger-duty-relay"]["verification_role"], "primary_extraction")
+        self.assertEqual(by_id["pharmap-tanger"]["verification_role"], "verification_corroborator")
+        self.assertTrue(value["policy"]["primary_extraction_verification"]["allows_shared_upstream_lineage"])
         self.assertEqual(
             by_id["pharmap-tanger"]["lineage_group"],
             by_id["tanger-duty-relay"]["lineage_group"],
@@ -445,6 +520,10 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
         self.assertIsInstance(journal.pdf_urls, tuple)
         self.assertFalse(journal.republish_allowed)
         self.assertIsNone(journal.permission_evidence_url)
+        primary = next(item for item in loaded if item.source_id == "tanger-duty-relay")
+        corroborator = next(item for item in loaded if item.source_id == "pharmap-tanger")
+        self.assertEqual(primary.verification_role, "primary_extraction")
+        self.assertEqual(corroborator.verification_role, "verification_corroborator")
 
     def test_abbreviated_french_date_is_recognized(self):
         from pharmacie_garde.collectors.base import parse_schedule_date

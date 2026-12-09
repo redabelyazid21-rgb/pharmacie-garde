@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from urllib.parse import urlparse
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -9,7 +10,7 @@ from pharmacie_garde.models import FeedDocument, SCHEMA_VERSION, TIMEZONE
 from pharmacie_garde.normalize import normalize_phone
 
 TZ = ZoneInfo(TIMEZONE)
-ALLOWED_TIERS = {"official_override", "multi_source_synthesis"}
+ALLOWED_TIERS = {"official_override", "multi_source_synthesis", "corroborated_syndicate_schedule"}
 ALLOWED_TYPES = {"day", "night", "24h", "weekend", "holiday"}
 REQUIRED_CITIES = {"tanger", "assilah"}
 
@@ -97,6 +98,8 @@ def validate_document(document: FeedDocument, expected_date: date, minimum_tange
             verified = _aware(entry.verified_at, "verified_at")
             if end <= start:
                 raise ValueError("duty end must be after duty start")
+            if start.astimezone(TZ).date() != expected_date:
+                raise ValueError("duty start must match the expected Morocco-local date")
             if verified.utcoffset() != timedelta(0):
                 raise ValueError("record verified_at must be UTC")
             if verified.astimezone(TZ).date() != expected_date:
@@ -110,6 +113,25 @@ def validate_document(document: FeedDocument, expected_date: date, minimum_tange
                     raise ValueError("multi_source_synthesis requires two distinct source domains")
                 if len(set(entry.lineage_groups)) < 2:
                     raise ValueError("multi_source_synthesis requires two independent lineage groups")
+            if entry.source_tier == "corroborated_syndicate_schedule":
+                if city_slug != "tanger":
+                    raise ValueError("corroborated_syndicate_schedule is Tanger-only")
+                if entry.address is not None:
+                    raise ValueError("corroborated factual entries cannot publish addresses")
+                if entry.duty_type not in {"24h", "night"}:
+                    raise ValueError("corroborated_syndicate_schedule is only valid for 24h/night duties")
+                if entry.verification_status != "verified":
+                    raise ValueError("corroborated syndicate entries must have verification_status=verified")
+                if not entry.phone or normalize_phone(entry.phone) != entry.phone:
+                    raise ValueError("corroborated syndicate entries require an exact normalized phone")
+                if len(set(entry.corroborated_by)) < 2 or len(set(entry.source_ids)) < 2:
+                    raise ValueError("corroborated syndicate entries require two distinct source domains and source IDs")
+                if len({urlparse(url).netloc.lower() for url in entry.source_urls if url.startswith("https://")}) < 2:
+                    raise ValueError("corroborated syndicate entries require two HTTPS source domains")
+                if len(set(entry.lineage_groups)) != 1:
+                    raise ValueError("corroborated syndicate entries must record their shared upstream lineage")
+            elif entry.verification_status is not None:
+                raise ValueError("verification_status=verified requires corroborated_syndicate_schedule tier")
             if entry.source_tier == "official_override":
                 if not entry.official_evidence or not entry.reviewed_by:
                     raise ValueError("official_override requires circular evidence and reviewer")

@@ -26,7 +26,8 @@
       "source_name": "pharmaciedegarde-tanger.com",
       "lineage_group": "syndicat-pharmaciens-officine-tanger",
       "republish_allowed": false,
-      "permission_evidence_url": null
+      "permission_evidence_url": null,
+      "verification_role": "primary_extraction"
     },
     {
       "source_id": "pharmap-tanger",
@@ -40,7 +41,8 @@
       "source_name": "pharmap.ma",
       "lineage_group": "syndicat-pharmaciens-officine-tanger",
       "republish_allowed": false,
-      "permission_evidence_url": null
+      "permission_evidence_url": null,
+      "verification_role": "verification_corroborator"
     },
     {
       "source_id": "aidoctor-tanger",
@@ -227,6 +229,34 @@
         "source_id": "telecontact-tanger-duty",
         "reason": "Published terms restrict access to manual use and prohibit robots."
       }
+    ],
+    "primary_extraction_verification": {
+      "enabled": true,
+      "city_slug": "tanger",
+      "duty_types": [
+        "24h",
+        "night"
+      ],
+      "primary_source_ids": [
+        "tanger-duty-relay"
+      ],
+      "corroborator_source_ids": [
+        "pharmap-tanger"
+      ],
+      "match_fields": [
+        "normalized_name",
+        "canonical_phone",
+        "duty_type",
+        "city",
+        "morocco_local_duty_date",
+        "duty_window"
+      ],
+      "verified_source_tier": "corroborated_syndicate_schedule",
+      "allows_shared_upstream_lineage": true,
+      "requires_distinct_source_domains": true
+    },
+    "verification_status_values": [
+      "verified"
     ]
   }
 }

@@ -43,6 +43,7 @@ def _load_config():
             pdf_urls=tuple(item.get("pdf_urls", [])),
             lineage_group=item.get("lineage_group"),
             source_name=item.get("source_name", item["domain"]),
+            verification_role=item.get("verification_role"),
         )
         for item in value.get("sources", [])
     ]
@@ -128,12 +129,16 @@ def sync() -> int:
             publish_bootstrap(_empty_document(now, f"Initial source validation failed: {exc}"), FEED_DIR)
         return 0
 
+    duty_counts = {
+        duty_type: sum(entry.duty_type == duty_type for entry in document.cities["tanger"].entries)
+        for duty_type in ("day", "night", "24h")
+    }
     LOG.info(
-        "published date=%s tanger=%s assilah=%s duty_types=%s source_tier=%s sha256=%s",
+        "published date=%s tanger=%s assilah=%s duty_counts=%s source_tier=%s sha256=%s",
         document.date,
         len(document.cities["tanger"].entries),
         len(document.cities["assilah"].entries),
-        sorted({entry.duty_type for entry in document.cities["tanger"].entries}),
+        duty_counts,
         document.cities["tanger"].source_tier,
         manifest.sha256,
     )

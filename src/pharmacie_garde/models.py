@@ -4,7 +4,7 @@ from dataclasses import asdict, dataclass, field
 from typing import Any, Literal
 
 DutyType = Literal["day", "night", "24h", "weekend", "holiday"]
-SourceTier = Literal["official_override", "multi_source_synthesis"]
+SourceTier = Literal["official_override", "multi_source_synthesis", "corroborated_syndicate_schedule"]
 FeedStatus = Literal["available", "unavailable"]
 TIMEZONE = "Africa/Casablanca"
 SCHEMA_VERSION = "1.0.0"
@@ -20,6 +20,7 @@ class DutyEntry:
     ends_at: str
     verified_at: str
     source_tier: SourceTier | None = None
+    verification_status: Literal["verified"] | None = None
     phone: str | None = None
     address: str | None = None
     corroborated_by: tuple[str, ...] = ()
@@ -36,6 +37,8 @@ class DutyEntry:
         result = asdict(self)
         for key in ("corroborated_by", "source_ids", "source_urls", "source_record_ids", "contact_warnings", "sources", "lineage_groups"):
             result[key] = list(result[key])
+        if result.get("verification_status") is None:
+            result.pop("verification_status", None)
         return result
 
     @classmethod
@@ -187,3 +190,4 @@ class CollectedRecord:
     source_name: str | None = None
     lineage_group: str | None = None
     extraction_mode: str = "factual_synthesis"
+    verification_role: str | None = None
