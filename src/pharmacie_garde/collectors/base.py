@@ -243,9 +243,9 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
     # conflicts with a true 24-hour interval. Do not reinterpret those cards as
     # day duty or publish them as 24h corroboration from an ambiguous time range.
     if source.source_id == "pharmacie-en-permanence-tanger":
-        coverage_text = re.sub(r"\\s+", " ", page_text)
+        coverage_text = re.sub(r"\s+", " ", page_text)
         coverage = re.search(
-            r"toutes\\s*(\\d+)\\s*24\\s*h\\s*/\\s*24\\s*(\\d+)\\s*jour\\s*(\\d+)\\s*nuit\\s*(\\d+)",
+            r"toutes\s*(\d+)\s*24\s*h\s*/\s*24\s*(\d+)\s*jour\s*(\d+)\s*nuit\s*(\d+)",
             coverage_text,
             re.IGNORECASE,
         )
@@ -257,7 +257,6 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
                     f"(displayed_total={displayed_total}, 24h/24={twenty_four_count}, "
                     f"Jour=0, Nuit={night_count}); the listed cards have no verified day classification"
                 )
-
 
     collected_at = datetime.now(TZ).isoformat()
     output: list[CollectedRecord] = []
