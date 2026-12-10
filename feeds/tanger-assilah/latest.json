@@ -52,7 +52,7 @@
           ],
           "starts_at": "2026-12-10T09:00:00+00:00",
           "verification_status": "verified",
-          "verified_at": "2026-12-10T17:18:10.089682+00:00"
+          "verified_at": "2026-12-10T17:58:31.094059+00:00"
         },
         {
           "address": null,
@@ -91,7 +91,7 @@
           ],
           "starts_at": "2026-12-10T09:00:00+00:00",
           "verification_status": "verified",
-          "verified_at": "2026-12-10T17:18:10.089682+00:00"
+          "verified_at": "2026-12-10T17:58:31.094059+00:00"
         },
         {
           "address": null,
@@ -130,7 +130,7 @@
           ],
           "starts_at": "2026-12-10T09:00:00+00:00",
           "verification_status": "verified",
-          "verified_at": "2026-12-10T17:18:10.089682+00:00"
+          "verified_at": "2026-12-10T17:58:31.094059+00:00"
         },
         {
           "address": null,
@@ -169,7 +169,7 @@
           ],
           "starts_at": "2026-12-10T09:00:00+00:00",
           "verification_status": "verified",
-          "verified_at": "2026-12-10T17:18:10.089682+00:00"
+          "verified_at": "2026-12-10T17:58:31.094059+00:00"
         },
         {
           "address": null,
@@ -208,7 +208,7 @@
           ],
           "starts_at": "2026-12-10T09:00:00+00:00",
           "verification_status": "verified",
-          "verified_at": "2026-12-10T17:18:10.089682+00:00"
+          "verified_at": "2026-12-10T17:58:31.094059+00:00"
         },
         {
           "address": null,
@@ -247,20 +247,20 @@
           ],
           "starts_at": "2026-12-10T09:00:00+00:00",
           "verification_status": "verified",
-          "verified_at": "2026-12-10T17:18:10.089682+00:00"
+          "verified_at": "2026-12-10T17:58:31.094059+00:00"
         }
       ],
       "source_tier": "corroborated_syndicate_schedule",
       "status": "available",
       "unavailable_reason": null,
-      "verified_at": "2026-12-10T17:18:10.089682+00:00"
+      "verified_at": "2026-12-10T17:58:31.094059+00:00"
     }
   },
   "date": "2026-12-10",
-  "generated_at": "2026-12-10T17:18:08.736235+00:00",
+  "generated_at": "2026-12-10T17:58:29.386675+00:00",
   "schema_version": "1.0.0",
   "service_notice": "Call the pharmacy before travelling, especially at night. A duty listing is not real-time confirmation of opening or medicine stock.",
   "source_tier": "corroborated_syndicate_schedule",
   "timezone": "Africa/Casablanca",
-  "verified_at": "2026-12-10T17:18:10.089682+00:00"
+  "verified_at": "2026-12-10T17:58:31.094059+00:00"
 }
