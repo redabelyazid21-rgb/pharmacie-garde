@@ -245,12 +245,17 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
     if source.source_id == "pharmacie-en-permanence-tanger":
         coverage_text = re.sub(r"\s+", " ", page_text)
         coverage = re.search(
-            r"24\s*h\s*/\s*24\s*(\d+)\s*Jour\s*(\d+)\s*Nuit\s*(\d+)",
+            r"(?:toutes\s*)?(\d+)\s*24\s*h\s*/\s*24\s*(\d+)\s*jour\s*(\d+)\s*nuit\s*(\d+)",
             coverage_text,
             re.IGNORECASE,
         )
         if coverage:
-            twenty_four_count, day_count, night_count = map(int, coverage.groups())
+            twenty_four_count, total_day_count, day_count, night_count = map(int, coverage.groups())
+            if total_day_count != day_count:
+                raise ValueError(
+                    "current source coverage summary has inconsistent day counts "
+                    f"({total_day_count} before 24h label, {day_count} after it)"
+                )
             if day_count == 0:
                 raise ValueError(
                     "current source coverage explicitly reports zero day guards "
