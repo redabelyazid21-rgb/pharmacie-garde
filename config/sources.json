@@ -111,6 +111,7 @@
       "pdf_urls": [],
       "source_name": "pharmacieenpermanence.ma",
       "lineage_group": "pharmacieenpermanence.ma",
+      "notes": "Live audit 2026-12-10: the current Tanger page reports 6 entries in the 24h/24 filter, Jour=0 and Nuit=0; card windows show 20:00-09:00 and conflict with a full 24-hour label. The collector fails closed and does not treat these cards as a day-duty corroborator until the page exposes a non-zero Jour cohort with explicit current intervals.",
       "republish_allowed": false,
       "permission_evidence_url": null
     },
