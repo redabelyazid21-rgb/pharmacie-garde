@@ -4,10 +4,10 @@
     "tanger": "available"
   },
   "date": "2026-12-10",
-  "generated_at": "2026-12-10T18:04:24.179869+00:00",
+  "generated_at": "2026-12-10T20:34:59.412131+00:00",
   "latest_file": "latest.json",
   "schema_version": "1.0.0",
-  "sha256": "b5d8f7a085791f73a9c08afce725e4ed3478e2c58acc017065ed0833c359964a",
+  "sha256": "619c2db7bf1d721ff3b3afb7e3c3f5f0a692eb4e133d50080018859b1be10840",
   "size_bytes": 9325,
   "source_ids": [
     "pharmap-tanger",
