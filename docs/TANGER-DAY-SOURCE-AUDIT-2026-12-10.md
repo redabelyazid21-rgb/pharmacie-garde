@@ -17,12 +17,13 @@ The producer feed therefore remains accurately classified as **24h-only** for th
 
 The current public page `https://tanger.pharmacieenpermanence.ma/` returned HTTP 200 in a live scrape. It declared an update recorded on 10 December 2026 and showed:
 
-- 6 entries in the `24h/24` filter;
-- 0 entries in `Jour`;
-- 0 entries in `Nuit`;
-- individual card time ranges of `20h–09h`.
+- 6 guards in the `Toutes` (all) count;
+- `24h/24 = 0`;
+- `Jour = 0`;
+- `Nuit = 0`;
+- all six cards show only `20h–09h`.
 
-The page-level `24h/24` label conflicts with the shorter overnight card range. The page does **not** supply a current daytime cohort. Treating the cards as day duty or as clean 24-hour intervals would be a classification guess. The parser now inspects this source's explicit coverage summary and raises a specific fail-closed diagnostic when `Jour=0`; it does not manufacture any daytime records.
+The page therefore has six total listings but **zero records classified** into any of its 24h/day/night filters. The overnight `20h–09h` window is not a full 24-hour window and is not a daytime interval. Treating these cards as a typed schedule would be a classification guess. The parser now reads the total count and all category counters separately and raises a specific fail-closed diagnostic with `displayed_total=6, 24h/24=0, Jour=0, Nuit=0`; it does not manufacture schedule types.
 
 The source remains enabled for future collection. It may contribute when a future page provides current day entries with unambiguous per-card duty labels and intervals. Its current page cannot corroborate Aidoctor's day cohort.
 
