@@ -10,6 +10,7 @@ Public, reproducible JSON feeds for Moroccan pharmacy duty schedules. The first 
 
 - Latest snapshot: [latest.json](https://raw.githubusercontent.com/redabelyazid21-rgb/pharmacie-garde/main/feeds/tanger-assilah/latest.json)
 - Integrity manifest: [manifest.json](https://raw.githubusercontent.com/redabelyazid21-rgb/pharmacie-garde/main/feeds/tanger-assilah/manifest.json)
+- 10 Dec 2026 daytime-source audit: [TANGER-DAY-SOURCE-AUDIT-2026-12-10.md](docs/TANGER-DAY-SOURCE-AUDIT-2026-12-10.md)
 - Schema: [FEED-SCHEMA-SPEC.md](docs/FEED-SCHEMA-SPEC.md)
 - Raw documents are never committed. `raw_inbox/`, PDF files and image files are ignored.
 
