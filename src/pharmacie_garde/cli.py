@@ -127,7 +127,7 @@ def sync() -> int:
         LOG.warning("publication refused; previous feed preserved: %s", exc)
         if not (FEED_DIR / "latest.json").exists():
             publish_bootstrap(_empty_document(now, f"Initial source validation failed: {exc}"), FEED_DIR)
-        return 0
+        return 1
 
     duty_counts = {
         duty_type: sum(entry.duty_type == duty_type for entry in document.cities["tanger"].entries)
