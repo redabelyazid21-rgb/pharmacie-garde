@@ -558,8 +558,12 @@ class ExtendedCollectorTests(unittest.TestCase):
         <div>Toutes 6 24 h / 24 0 Jour 0 Nuit 0</div>
         <article><h3>Pharmacie Test</h3><p>20h–09h</p></article>
         </body></html>"""
-        with self.assertRaisesRegex(ValueError, "zero day guards"):
+        with self.assertRaisesRegex(ValueError, "zero classified day guards") as raised:
             parse_schedule_html(html, src, TODAY)
+        self.assertIn(
+            "displayed_total=6, 24h/24=0, Jour=0, Nuit=0",
+            str(raised.exception),
+        )
 
     def test_structured_json_schedule_yields_atomic_current_day_facts(self):
         import json
