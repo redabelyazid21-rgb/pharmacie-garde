@@ -243,9 +243,9 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
     # conflicts with a true 24-hour interval. Do not reinterpret those cards as
     # day duty or publish them as 24h corroboration from an ambiguous time range.
     if source.source_id == "pharmacie-en-permanence-tanger":
-        coverage_text = re.sub(r"\\s+", " ", page_text)
+        coverage_text = re.sub(r"\s+", " ", page_text)
         coverage = re.search(
-            r"24\\s*h\\s*/\\s*24\\s*(\\d+)\\s*Jour\\s*(\\d+)\\s*Nuit\\s*(\\d+)",
+            r"24\s*h\s*/\s*24\s*(\d+)\s*Jour\s*(\d+)\s*Nuit\s*(\d+)",
             coverage_text,
             re.IGNORECASE,
         )
