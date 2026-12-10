@@ -547,6 +547,20 @@ class ExtendedCollectorTests(unittest.TestCase):
         self.assertEqual(len(records), 2)
         self.assertEqual(records[0].source_name, "pharmap.ma")
 
+    def test_pharmacie_en_permanence_zero_day_coverage_is_not_misclassified(self):
+        src = source(
+            "pharmacie-en-permanence-tanger",
+            "pharmacieenpermanence.ma",
+            "html",
+        )
+        html = f"""<html><body>
+        <h1>Pharmacies de garde à Tanger {_date_label(TODAY)}</h1>
+        <div>Toutes 6 24 h / 24 0 Jour 0 Nuit 0</div>
+        <article><h3>Pharmacie Test</h3><p>20h–09h</p></article>
+        </body></html>"""
+        with self.assertRaisesRegex(ValueError, "zero day guards"):
+            parse_schedule_html(html, src, TODAY)
+
     def test_structured_json_schedule_yields_atomic_current_day_facts(self):
         import json
         src = source("structured", "structured.example", "html")
