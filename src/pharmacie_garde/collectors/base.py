@@ -237,6 +237,27 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
             f"stale or undated source: page date={dated!s}; expected Morocco date={today.isoformat()}"
         )
 
+    # Pharmacie En Permanence exposes a current, source-owned coverage summary.
+    # The 2026-12-10 page advertises six "24h/24" entries but explicitly reports
+    # zero "Jour" and zero "Nuit" entries; its per-card 20:00-09:00 window also
+    # conflicts with a true 24-hour interval. Do not reinterpret those cards as
+    # day duty or publish them as 24h corroboration from an ambiguous time range.
+    if source.source_id == "pharmacie-en-permanence-tanger":
+        coverage_text = re.sub(r"\\s+", " ", page_text)
+        coverage = re.search(
+            r"24\\s*h\\s*/\\s*24\\s*(\\d+)\\s*Jour\\s*(\\d+)\\s*Nuit\\s*(\\d+)",
+            coverage_text,
+            re.IGNORECASE,
+        )
+        if coverage:
+            twenty_four_count, day_count, night_count = map(int, coverage.groups())
+            if day_count == 0:
+                raise ValueError(
+                    "current source coverage explicitly reports zero day guards "
+                    f"(24h/24={twenty_four_count}, Jour=0, Nuit={night_count}); "
+                    "no daytime corroboration is available from this page"
+                )
+
     collected_at = datetime.now(TZ).isoformat()
     output: list[CollectedRecord] = []
     seen: set[tuple[str, str, str, str]] = set()
