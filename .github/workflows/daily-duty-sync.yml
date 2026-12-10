@@ -33,10 +33,53 @@ jobs:
           cache: pip
 
       - name: Install feed producer
-        run: python -m pip install --disable-pip-version-check .
+        run: python -m pip install --disable-pip-version-check --editable .
+
+      - name: Verify CLI resolves checkout configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import pharmacie_garde.cli as cli
+
+          checkout = Path.cwd().resolve()
+          cli_root = Path(cli.ROOT).resolve()
+          config = cli_root / "config" / "sources.json"
+          if cli_root != checkout:
+              raise SystemExit(f"CLI root mismatch: {cli_root} != {checkout}")
+          if not config.is_file():
+              raise SystemExit(f"Source configuration is missing from checkout: {config}")
+          print(f"Verified editable CLI root and source config: {config}")
+          PY
 
       - name: Collect, resolve, validate and safely publish
         run: python -m pharmacie_garde sync
+
+      - name: Require a feed generated for today's Casablanca date
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from datetime import datetime
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          feed_dir = Path("feeds/tanger-assilah")
+          latest = json.loads((feed_dir / "latest.json").read_text(encoding="utf-8"))
+          manifest = json.loads((feed_dir / "manifest.json").read_text(encoding="utf-8"))
+          today = datetime.now(ZoneInfo("Africa/Casablanca")).date().isoformat()
+          dates = (latest.get("date"), manifest.get("date"))
+          if dates != (today, today):
+              raise SystemExit(
+                  f"Stale or unrefreshed feed: latest.date={dates[0]}, "
+                  f"manifest.date={dates[1]}, expected={today}"
+              )
+          if latest.get("cities", {}).get("tanger", {}).get("status") != "available":
+              raise SystemExit("Today's Tanger feed is not available; refusing to commit stale/unavailable data.")
+          print(f"Fresh feed verified for {today}.")
+          PY
 
       - name: Verify feed and manifest integrity
         run: python -m pharmacie_garde verify
