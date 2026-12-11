@@ -3,12 +3,12 @@
     "assilah": "unavailable",
     "tanger": "available"
   },
-  "date": "2026-12-10",
-  "generated_at": "2026-12-10T20:34:59.412131+00:00",
+  "date": "2026-12-11",
+  "generated_at": "2026-12-11T09:27:32.719935+00:00",
   "latest_file": "latest.json",
   "schema_version": "1.0.0",
-  "sha256": "619c2db7bf1d721ff3b3afb7e3c3f5f0a692eb4e133d50080018859b1be10840",
-  "size_bytes": 9325,
+  "sha256": "03708c874bdbf80c35f8dbaf1ad71d63532ff364af4df55453af947a047a3b74",
+  "size_bytes": 12210,
   "source_ids": [
     "pharmap-tanger",
     "tanger-duty-relay"
