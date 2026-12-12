@@ -5,6 +5,7 @@
 
 
 
+
 from __future__ import annotations
 
 import json
@@ -141,7 +142,7 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                     "date_tokens": date_token_pattern.findall(value)[:4],
                 })
         dom_structure = None
-        if source_id in {"sihamaroc-tanger-night", "pharmacies-docteurs-tanger", "pharmacie-en-permanence-tanger"}:
+        if source_id in {"sihamaroc-tanger-night", "pharmacies-docteurs-tanger", "pharmacie-en-permanence-tanger", "annuaire-gratuit-tanger-day", "sosdoc-tanger-duty", "annuaire-gratuit-assilah"}:
             from collections import Counter
             class_counts = Counter()
             for node in soup.find_all(["article", "div", "li", "section", "h1", "h2", "h3", "h4", "table", "tr"]):
@@ -307,16 +308,20 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                     status_label = "http_200_undated_anti_stale_diff_pass"
                 import hashlib
                 fingerprints = []
+                window_counts = {}
                 for item in parsed:
                     name_key = normalize_name(item.pharmacy_name)
                     phone_key = normalize_phone(item.phone) or ""
                     window_key = "|".join((item.duty_type, item.starts_at, item.ends_at))
+                    window_counts[window_key] = window_counts.get(window_key, 0) + 1
                     def digest(value: str) -> str:
                         return hashlib.sha256(value.encode("utf-8")).hexdigest()
                     fingerprints.append({
                         "strict": digest("|".join((name_key, phone_key, window_key))),
                         "name": digest("|".join((name_key, window_key))),
                         "phone": digest("|".join((phone_key, window_key))) if phone_key else None,
+                        "name_only": digest(name_key),
+                        "phone_only": digest(phone_key) if phone_key else None,
                     })
 
             except Exception as exc:
@@ -335,6 +340,7 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
             "parsed_records": parsed_records,
             "parse_duty_types": parse_duty_types,
             "parse_result": parse_result,
+            "parsed_window_counts": locals().get("window_counts", {}),
             "fingerprints": fingerprints,
             "lineage_group": parsed_source.lineage_group if schedule_signal and headings and parse_result == "parsed" else None,
         }
@@ -408,6 +414,8 @@ def main() -> int:
         ("sihamaroc-assilah-night", "aidoctor-assilah"),
         ("annuaire-gratuit-tanger-day", "sosdoc-tanger-duty"),
         ("annuaire-gratuit-tanger-day", "sihamaroc-tanger-night"),
+        ("annuaire-gratuit-tanger-day", "pharmacies-docteurs-tanger"),
+        ("annuaire-gratuit-assilah", "sihamaroc-assilah-night"),
         ("sosdoc-tanger-duty", "sihamaroc-tanger-night"),
         ("annuaire-gratuit-tanger-day", "aidoctor-tanger"),
         ("sosdoc-tanger-duty", "aidoctor-tanger"),
@@ -418,7 +426,7 @@ def main() -> int:
         left_fps = left.get("fingerprints", [])
         right_fps = right.get("fingerprints", [])
         report = {}
-        for key in ("strict", "name", "phone"):
+        for key in ("strict", "name", "phone", "name_only", "phone_only"):
             lvalues = {item[key] for item in left_fps if item.get(key)}
             rvalues = {item[key] for item in right_fps if item.get(key)}
             report[key] = len(lvalues & rvalues)
