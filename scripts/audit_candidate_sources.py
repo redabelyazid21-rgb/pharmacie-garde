@@ -7,6 +7,7 @@
 
 
 
+
 from __future__ import annotations
 
 import json
@@ -62,6 +63,8 @@ CANDIDATES = (
     ("pharmap-tanger", "tanger", "https://pharmap.ma/tanger", "syndicat-lineage-corrob"),
     ("aidoctor-tanger", "tanger", "https://aidoctor.ma/pharmacie-de-garde/tanger", "independent-candidate"),
     ("sahha-tanger", "tanger", "https://sahha.ma/pharmacie-de-garde/tanger/", "independent-candidate-http-403-prior"),
+    ("sahha-tanger-al-aouama", "tanger", "https://sahha.ma/pharmacie-de-garde/tanger/al-aouama", "unknown-lineage-neighbourhood-duty-list"),
+    ("sahha-tanger-route-rahrah", "tanger", "https://sahha.ma/pharmacie-de-garde/tanger/route-rahrah", "unknown-lineage-neighbourhood-duty-list"),
     ("annuaire-gratuit-tanger-day", "tanger", "https://www.annuaire-gratuit.ma/pharmacie-garde-tanger/garde-jour.html", "unknown-lineage-current-day-list"),
     ("sosdoc-tanger-duty", "tanger", "https://sosdoc.ma/ar/pharmacies-de-garde/tangier", "unknown-lineage-current-day-list"),
     ("sosdoc-tanger-fr", "tanger", "https://sosdoc.ma/fr/pharmacies-de-garde/tangier", "unknown-lineage-current-day-list-french-route"),
@@ -426,6 +429,11 @@ def main() -> int:
         ("annuaire-gratuit-tanger-day", "pharmacies-docteurs-tanger"),
         ("annuaire-gratuit-assilah", "sihamaroc-assilah-night"),
         ("sosdoc-tanger-duty", "sihamaroc-tanger-night"),
+        ("sahha-tanger-al-aouama", "pharmap-tanger"),
+        ("sahha-tanger-al-aouama", "sihamaroc-tanger-night"),
+        ("sahha-tanger-route-rahrah", "pharmap-tanger"),
+        ("sahha-tanger-route-rahrah", "sihamaroc-tanger-night"),
+        ("sahha-tanger-route-rahrah", "aidoctor-tanger"),
         ("annuaire-gratuit-tanger-day", "aidoctor-tanger"),
         ("sosdoc-tanger-duty", "aidoctor-tanger"),
     )
