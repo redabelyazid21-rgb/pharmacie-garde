@@ -413,6 +413,8 @@ class SafeTransportTests(unittest.TestCase):
         self.assertIn("Al-Andalus", fetched)
         self.assertEqual(fake.page_attempts, 2)
         self.assertIn("pharmacie-garde/1.0", fake.headers["User-Agent"])
+        self.assertIn("fr-MA", fake.headers["Accept-Language"])
+        self.assertEqual(fake.headers["Referer"], "https://retry.example/")
         self.assertTrue(all(timeout == (5, 15) for _, timeout in fake.calls))
 
 
@@ -524,6 +526,12 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
         corroborator = next(item for item in loaded if item.source_id == "pharmap-tanger")
         self.assertEqual(primary.verification_role, "primary_extraction")
         self.assertEqual(corroborator.verification_role, "verification_corroborator")
+
+    def test_arabic_named_month_and_arabic_indic_digits_are_recognized(self):
+        from pharmacie_garde.collectors.base import parse_schedule_date
+        arabic_digits = str.maketrans("0123456789", "٠١٢٣٤٥٦٧٨٩")
+        label = f"السبت، {TODAY.day} دجنبر {TODAY.year}".translate(arabic_digits)
+        self.assertEqual(parse_schedule_date(label), TODAY)
 
     def test_abbreviated_french_date_is_recognized(self):
         from pharmacie_garde.collectors.base import parse_schedule_date

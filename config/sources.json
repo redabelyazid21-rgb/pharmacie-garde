@@ -63,7 +63,7 @@
       "domain": "sahha.ma",
       "city_slug": "tanger",
       "collector": "html",
-      "url": "https://sahha.ma/pharmacie-de-garde/tanger/",
+      "url": "https://sahha.ma/ar/pharmacie-de-garde/tanger",
       "enabled": true,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
@@ -136,13 +136,14 @@
       "city_slug": "assilah",
       "collector": "html",
       "url": "https://pharmap.ma/asilah",
-      "enabled": true,
+      "enabled": false,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "pharmap.ma",
       "lineage_group": "pharmap.ma",
       "republish_allowed": false,
-      "permission_evidence_url": null
+      "permission_evidence_url": null,
+      "notes": "Disabled after the 2026-12-12 producer run returned HTTP 404. No active replacement carrying a current, independently corroborated Asilah duty schedule was verified. Ordinary pharmacy directory entries must not be treated as duty schedules."
     },
     {
       "source_id": "aidoctor-assilah",
@@ -150,13 +151,14 @@
       "city_slug": "assilah",
       "collector": "html",
       "url": "https://aidoctor.ma/pharmacie-de-garde/assilah",
-      "enabled": true,
+      "enabled": false,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "aidoctor.ma",
       "lineage_group": "aidoctor.ma",
       "republish_allowed": false,
-      "permission_evidence_url": null
+      "permission_evidence_url": null,
+      "notes": "Disabled after the 2026-12-12 producer run returned HTTP 404. No active replacement carrying a current, independently corroborated Asilah duty schedule was verified. Ordinary pharmacy directory entries must not be treated as duty schedules."
     },
     {
       "source_id": "sahha-assilah",

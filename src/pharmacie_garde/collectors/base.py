@@ -58,6 +58,22 @@ class BaseCollector(ABC):
             "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.5",
         })
 
+    def _prepare_source_headers(self, source: SourceConfig) -> None:
+        parsed = urlparse(source.url)
+        origin = f"{parsed.scheme}://{parsed.netloc}"
+        self.session.headers.update({
+            # Identify the project transparently; do not impersonate a browser.
+            "User-Agent": self.user_agent,
+            "Accept": "text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.5",
+            "Accept-Language": "fr-MA,fr;q=0.9,ar-MA;q=0.8,ar;q=0.7,en;q=0.6",
+            "Referer": f"{origin}/",
+        })
+        # Do not carry cookies from one publisher to the next. HTTP 401/403 and
+        # robots denials remain hard failures; this is resilience, not evasion.
+        cookies = getattr(self.session, "cookies", None)
+        if cookies is not None:
+            cookies.clear()
+
     def _robots_allowed(self, source: SourceConfig) -> bool:
         parsed = urlparse(source.url)
         origin = f"{parsed.scheme}://{parsed.netloc}"
@@ -81,6 +97,7 @@ class BaseCollector(ABC):
         return allowed
 
     def fetch(self, source: SourceConfig) -> str:
+        self._prepare_source_headers(source)
         if not self._robots_allowed(source):
             raise RuntimeError(f"{source.source_id}: robots.txt denies or could not authorize fetch")
         last_error: Exception | None = None
@@ -128,6 +145,12 @@ class ScheduledHTMLCollector(BaseCollector):
 def parse_schedule_date(text: str) -> date | None:
     value = unicodedata.normalize("NFKD", (text or "").lower())
     value = "".join(char for char in value if not unicodedata.combining(char))
+    # Arabic-Indic and Eastern Arabic-Indic digits appear in local duty notices.
+    digits = str.maketrans(
+        "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
+        "01234567890123456789",
+    )
+    value = value.translate(digits).replace("،", " ").replace("ـ", " ")
     iso = re.search(r"(?<!\d)(20\d{2})-(\d{2})-(\d{2})(?!\d)", value)
     if iso:
         try:
@@ -153,8 +176,11 @@ def parse_schedule_date(text: str) -> date | None:
         "octobre": 10, "oct": 10, "october": 10,
         "novembre": 11, "nov": 11, "november": 11,
         "decembre": 12, "dec": 12, "december": 12,
+        "يناير": 1, "فبراير": 2, "مارس": 3, "ابريل": 4, "ماي": 5,
+        "يونيو": 6, "يوليو": 7, "غشت": 8, "شتنبر": 9, "سبتمبر": 9,
+        "اكتوبر": 10, "نونبر": 11, "دجنبر": 12, "ديسمبر": 12,
     }
-    named = re.search(r"(?<!\d)(\d{1,2})\s+([a-z]{3,12})\.?\s+(20\d{2})(?!\d)", value)
+    named = re.search(r"(?<!\d)(\d{1,2})\s+([a-z\u0600-\u06ff]{2,14})\.?\s+(20\d{2})(?!\d)", value)
     if named:
         month = months.get(named.group(2))
         if month:
