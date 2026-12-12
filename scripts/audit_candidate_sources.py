@@ -3,6 +3,7 @@
 
 
 
+
 from __future__ import annotations
 
 import json
@@ -184,10 +185,14 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                     continue
                 objects = payload if isinstance(payload, list) else [payload]
                 item_samples = []
+                hours_counter = Counter()
+                item_list_total = 0
                 for top in objects:
                     if not isinstance(top, dict):
                         continue
-                    for entry in (top.get("itemListElement") or [])[:20]:
+                    entries = top.get("itemListElement") or []
+                    item_list_total += len(entries) if isinstance(entries, list) else 0
+                    for entry in entries[:20] if isinstance(entries, list) else []:
                         if not isinstance(entry, dict):
                             continue
                         item = entry.get("item") if isinstance(entry.get("item"), dict) else entry
@@ -197,8 +202,15 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                         if isinstance(raw_hours, dict):
                             raw_hours = [raw_hours]
                         hours_schema = []
-                        for hours in raw_hours[:3] if isinstance(raw_hours, list) else []:
+                        for hours in raw_hours[:5] if isinstance(raw_hours, list) else []:
                             if isinstance(hours, dict):
+                                signature = (
+                                    str(hours.get("validFrom") or ""),
+                                    str(hours.get("validThrough") or ""),
+                                    str(hours.get("opens") or ""),
+                                    str(hours.get("closes") or ""),
+                                )
+                                hours_counter[signature] += 1
                                 hours_schema.append({
                                     "keys": sorted(hours.keys())[:20],
                                     "opens": hours.get("opens"),
@@ -221,7 +233,11 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                 json_ld_signatures.append({
                     "top_level_types": [str(item.get("@type")) for item in objects if isinstance(item, dict)][:5],
                     "graph_count": sum(len(item.get("@graph", [])) for item in objects if isinstance(item, dict)),
-                    "item_list_count": sum(len(item.get("itemListElement", [])) for item in objects if isinstance(item, dict)),
+                    "item_list_count": item_list_total,
+                    "hours_signature_counts": [
+                        {"validFrom": key[0], "validThrough": key[1], "opens": key[2], "closes": key[3], "count": count}
+                        for key, count in sorted(hours_counter.items())
+                    ],
                     "item_samples": item_samples[:8],
                 })
             dom_structure = {
