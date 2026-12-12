@@ -1,4 +1,5 @@
 
+
 from __future__ import annotations
 
 import json
@@ -125,7 +126,36 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                 continue
             value = re.sub(r"\s+", " ", node.get_text(" ", strip=True))
             if value and date_token_pattern.search(value):
-                date_signals.append({"tag": node.name, "date_tokens": date_token_pattern.findall(value)[:4]})
+                date_signals.append({
+                    "tag": node.name,
+                    "class": node.get("class", []),
+                    "datetime": node.get("datetime"),
+                    "date_tokens": date_token_pattern.findall(value)[:4],
+                })
+        dom_structure = None
+        if source_id in {"sihamaroc-tanger-night", "pharmacies-docteurs-tanger", "pharmacie-en-permanence-tanger"}:
+            from collections import Counter
+            class_counts = Counter()
+            for node in soup.find_all(["article", "div", "li", "section", "h1", "h2", "h3", "h4", "table", "tr"]):
+                classes = node.get("class") or []
+                if classes:
+                    class_counts[f"{node.name}:" + ".".join(classes)] += 1
+            heading_structure = []
+            for node in soup.find_all(["h2", "h3", "h4"])[:30]:
+                parent = node.parent
+                heading_structure.append({
+                    "tag": node.name,
+                    "class": node.get("class", []),
+                    "parent_tag": parent.name if parent else None,
+                    "parent_class": parent.get("class", []) if parent else [],
+                })
+            dom_structure = {
+                "element_counts": {tag: len(soup.find_all(tag)) for tag in ("article", "h1", "h2", "h3", "h4", "table", "tr", "li")},
+                "class_counts": dict(class_counts.most_common(35)),
+                "heading_structure": heading_structure,
+                "json_ld_scripts": len(soup.find_all("script", type="application/ld+json")),
+                "application_json_scripts": len(soup.find_all("script", type="application/json")),
+            }
         headings = {
             re.sub(r"\s+", " ", node.get_text(" ", strip=True)).casefold()
             for node in soup.find_all(["h1", "h2", "h3", "h4", "strong"])
@@ -202,6 +232,7 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
             "content_type": content_type,
             "page_date": page_date,
             "date_signals_from_title_h1_time": date_signals,
+            "dom_structure": dom_structure,
             "pharmacy_headings": len(headings),
             "schedule_signal": schedule_signal,
             "candidate_status": status_label,
