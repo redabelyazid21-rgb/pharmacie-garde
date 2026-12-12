@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, time as wall_time, timezone
 import re
+import unicodedata
 from zoneinfo import ZoneInfo
 
 from pharmacie_garde.models import CityFeed, CollectedRecord, DutyEntry, FeedDocument, TIMEZONE
@@ -66,6 +67,237 @@ def _verification_identity_matches(left: CollectedRecord, right: CollectedRecord
     return bool(left_name and left_name == right_name and left_phone and right_phone and left_phone == right_phone)
 
 
+def _distinctive_name_tokens(value: str) -> set[str]:
+    """Return meaningful name tokens; omit generic pharmacy and neighborhood descriptors."""
+    folded = unicodedata.normalize("NFKD", value.casefold())
+    folded = "".join(char for char in folded if not unicodedata.combining(char))
+    folded = folded.translate(str.maketrans({"أ": "ا", "إ": "ا", "آ": "ا", "ى": "ي", "ة": "ه"}))
+    tokens = set(re.findall(r"[a-z0-9\u0600-\u06ff]+", folded))
+    ignored = {
+        "pharmacie", "pharmacy", "phcie", "pharm", "phc", "grande", "grand",
+        "petite", "al", "el", "de", "du", "des", "la", "le", "les", "ibn",
+        "ben", "ouled", "صيدلية",
+    }
+    return {token for token in tokens if len(token) >= 5 and token not in ignored}
+
+
+def deterministic_identity_match_kind(
+    left: CollectedRecord,
+    right: CollectedRecord,
+) -> str | None:
+    """Match only anchored identities: phone plus compatible name, or exact name without phone conflict."""
+    if left.city_slug != right.city_slug:
+        return None
+    try:
+        left_name = _verification_name_key(left)
+        right_name = _verification_name_key(right)
+    except (TypeError, ValueError):
+        return None
+    if not left_name or not right_name:
+        return None
+
+    left_phone = normalize_phone(left.phone)
+    right_phone = normalize_phone(right.phone)
+    if left_phone and right_phone and left_phone == right_phone:
+        if left_name == right_name or _distinctive_name_tokens(left.pharmacy_name) & _distinctive_name_tokens(right.pharmacy_name):
+            return "phone_anchored"
+
+    if left_name == right_name:
+        left_phone_present = bool((left.phone or "").strip())
+        right_phone_present = bool((right.phone or "").strip())
+        if left_phone_present and not left_phone:
+            return None
+        if right_phone_present and not right_phone:
+            return None
+        if left_phone and right_phone and left_phone != right_phone:
+            return None
+        return "name_anchored"
+    return None
+
+
+def _resolve_deterministic_shift(
+    left: CollectedRecord,
+    right: CollectedRecord,
+    profile: dict,
+) -> tuple[str, str, str] | None:
+    """Resolve the exact common time interval; never widen either source's hours."""
+    try:
+        left_start, left_end = _aware_datetime(left.starts_at), _aware_datetime(left.ends_at)
+        right_start, right_end = _aware_datetime(right.starts_at), _aware_datetime(right.ends_at)
+    except (TypeError, ValueError):
+        return None
+
+    left_date = left_start.astimezone(TZ).date()
+    right_date = right_start.astimezone(TZ).date()
+    if left_date != right_date or left_end <= left_start or right_end <= right_start:
+        return None
+
+    if left.duty_type == right.duty_type:
+        if left_start != right_start or left_end != right_end:
+            return None
+        return left.duty_type, left_start.astimezone(TZ).isoformat(), left_end.astimezone(TZ).isoformat()
+
+    allowed_pair = profile.get("allowed_duty_type_pair", ["24h", "day"])
+    if set((left.duty_type, right.duty_type)) != {"24h", "day"}:
+        return None
+    if set(allowed_pair) != {"24h", "day"} or profile.get("resolved_duty_type") != "day":
+        return None
+    if profile.get("window_policy") != "intersection":
+        return None
+
+    overlap_start = max(left_start, right_start).astimezone(TZ)
+    overlap_end = min(left_end, right_end).astimezone(TZ)
+    if overlap_end <= overlap_start:
+        return None
+
+    resolved_type = str(profile.get("resolved_duty_type", "day"))
+    if resolved_type == "day":
+        day_window = profile.get("resolved_day_window", ["09:00", "21:00"])
+        if not isinstance(day_window, list) or len(day_window) != 2:
+            return None
+        try:
+            day_start = datetime.combine(left_date, wall_time.fromisoformat(day_window[0]), TZ)
+            day_end = datetime.combine(left_date, wall_time.fromisoformat(day_window[1]), TZ)
+        except (TypeError, ValueError):
+            return None
+        if overlap_start != day_start or overlap_end != day_end:
+            return None
+
+    return resolved_type, overlap_start.isoformat(), overlap_end.isoformat()
+
+
+def _fuse_deterministic_profile(
+    records: list[CollectedRecord],
+    profile: dict | None,
+) -> tuple[list[DutyEntry], set[tuple[str, str]]]:
+    """Build unique two-lineage matches from one explicitly configured source pair."""
+    if not isinstance(profile, dict) or not profile.get("enabled"):
+        return [], set()
+    source_ids = profile.get("source_ids")
+    expected_lineages = profile.get("expected_lineage_groups")
+    expected_domains = profile.get("expected_domains")
+    city_slug = profile.get("city_slug")
+    if (
+        not isinstance(source_ids, list)
+        or len(source_ids) != 2
+        or source_ids[0] == source_ids[1]
+        or not isinstance(expected_lineages, list)
+        or len(expected_lineages) != 2
+        or not all(isinstance(value, str) and value.strip() for value in expected_lineages)
+        or len({value.strip().casefold() for value in expected_lineages}) != 2
+        or not isinstance(expected_domains, list)
+        or len(expected_domains) != 2
+        or not all(isinstance(value, str) and value.strip() for value in expected_domains)
+        or len({value.strip().casefold() for value in expected_domains}) != 2
+        or not isinstance(city_slug, str)
+        or not city_slug
+    ):
+        return [], set()
+
+    expected_lineages = [value.strip().casefold() for value in expected_lineages]
+    expected_domains = [value.strip().casefold() for value in expected_domains]
+    profile_source_ids = set(source_ids)
+    protected_record_keys = {
+        (record.source_id, record.source_record_id)
+        for record in records
+        if record.source_id in profile_source_ids
+    }
+    left_records = [(index, record) for index, record in enumerate(records) if record.source_id == source_ids[0]]
+    right_records = [(index, record) for index, record in enumerate(records) if record.source_id == source_ids[1]]
+    edges: list[tuple[int, int, tuple[str, str, str]]] = []
+    left_degree: dict[int, int] = defaultdict(int)
+    right_degree: dict[int, int] = defaultdict(int)
+
+    for left_index, left in left_records:
+        if left.city_slug != city_slug or not left.source_url.startswith("https://"):
+            continue
+        for right_index, right in right_records:
+            if right.city_slug != city_slug or not right.source_url.startswith("https://"):
+                continue
+            left_lineage = (left.lineage_group or "").strip().casefold()
+            right_lineage = (right.lineage_group or "").strip().casefold()
+            left_domain = left.source_domain.strip().casefold()
+            right_domain = right.source_domain.strip().casefold()
+            if (
+                left_lineage != expected_lineages[0]
+                or right_lineage != expected_lineages[1]
+                or left_domain != expected_domains[0]
+                or right_domain != expected_domains[1]
+                or left_lineage == right_lineage
+                or left_domain == right_domain
+            ):
+                continue
+
+            identity_kind = deterministic_identity_match_kind(left, right)
+            if identity_kind is None:
+                continue
+            resolved_window = _resolve_deterministic_shift(left, right, profile)
+            if resolved_window is None:
+                continue
+
+            if profile.get("require_current_collected_at", True):
+                try:
+                    duty_date = _aware_datetime(left.starts_at).astimezone(TZ).date()
+                    left_collected = _aware_datetime(left.collected_at).astimezone(TZ).date()
+                    right_collected = _aware_datetime(right.collected_at).astimezone(TZ).date()
+                except (TypeError, ValueError):
+                    continue
+                if left_collected != duty_date or right_collected != duty_date:
+                    continue
+
+            edges.append((left_index, right_index, resolved_window))
+            left_degree[left_index] += 1
+            right_degree[right_index] += 1
+
+    output: list[DutyEntry] = []
+    for left_index, right_index, resolved_window in edges:
+        if profile.get("require_unique_one_to_one", True):
+            if left_degree[left_index] != 1 or right_degree[right_index] != 1:
+                continue
+        left, right = records[left_index], records[right_index]
+        display_record = min(
+            (left, right),
+            key=lambda item: (
+                len(_distinctive_name_tokens(item.pharmacy_name)),
+                len(item.pharmacy_name),
+                item.pharmacy_name.casefold(),
+                item.source_id,
+            ),
+        )
+        duty_type, starts_at, ends_at = resolved_window
+        verified_at = max(
+            (_aware_datetime(left.collected_at), _aware_datetime(right.collected_at)),
+            key=lambda item: item.astimezone(timezone.utc),
+        ).astimezone(timezone.utc).isoformat()
+        warnings: list[str] = []
+        if _verification_name_key(left) != _verification_name_key(right):
+            warnings.append("name_variant_normalized")
+        if not normalize_phone(left.phone) or not normalize_phone(right.phone):
+            warnings.append("phone_missing_on_one_source")
+
+        domains = tuple(sorted({left.source_domain.strip().lower(), right.source_domain.strip().lower()}))
+        output.append(DutyEntry(
+            city_slug=city_slug,
+            pharmacy_name=display_record.pharmacy_name,
+            canonical_key=normalize_name(display_record.pharmacy_name),
+            duty_type=duty_type,
+            starts_at=starts_at,
+            ends_at=ends_at,
+            verified_at=verified_at,
+            source_tier="multi_source_synthesis",
+            phone=normalize_phone(left.phone) or normalize_phone(right.phone),
+            address=None,
+            corroborated_by=domains,
+            source_ids=tuple(sorted({left.source_id, right.source_id})),
+            source_urls=tuple(sorted({left.source_url, right.source_url})),
+            source_record_ids=tuple(sorted({left.source_record_id, right.source_record_id})),
+            contact_warnings=tuple(warnings),
+            sources=tuple(sorted({left.source_name or left.source_domain, right.source_name or right.source_domain})),
+            lineage_groups=tuple(sorted({left.lineage_group.strip().casefold(), right.lineage_group.strip().casefold()})),
+        ))
+    return output, protected_record_keys
+
+
 def _clusters(records: list[CollectedRecord]) -> list[list[CollectedRecord]]:
     """Connected components using normalized pharmacy name OR canonical Moroccan phone."""
     remaining = set(range(len(records)))
@@ -91,6 +323,7 @@ def fuse_records(
     records: list[CollectedRecord],
     *,
     allow_same_lineage_verification: bool = False,
+    deterministic_profile: dict | None = None,
 ) -> list[DutyEntry]:
     """Publish independent-lineage consensus; same-lineage verification is test-only and disabled in production."""
     official_records = [
@@ -102,7 +335,10 @@ def fuse_records(
         and record.reviewed_by
     ]
     official_keys = {(record.city_slug, record.canonical_key) for record in official_records}
-    output: list[DutyEntry] = []
+    deterministic_entries, deterministic_source_records = _fuse_deterministic_profile(
+        records, deterministic_profile
+    )
+    output: list[DutyEntry] = list(deterministic_entries)
 
     for record in official_records:
         output.append(DutyEntry(
@@ -128,6 +364,10 @@ def fuse_records(
 
     windows: dict[tuple[str, str, str, str], list[CollectedRecord]] = defaultdict(list)
     for record in records:
+        if (record.source_id, record.source_record_id) in deterministic_source_records:
+            # Do not let ambiguous or rejected deterministic-pair observations
+            # fall back to the looser generic name/phone clustering path.
+            continue
         if record.official or (record.city_slug, record.canonical_key) in official_keys:
             continue
         if record.extraction_mode == "factual_synthesis":

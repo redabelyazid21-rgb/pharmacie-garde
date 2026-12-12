@@ -295,6 +295,171 @@ class FusionTests(unittest.TestCase):
         self.assertEqual(continuous.phone, "+212539946910")
         self.assertIsNone(continuous.address)
 
+    def test_deterministic_phone_anchor_resolves_24h_day_to_common_day_window(self):
+        from datetime import datetime, time
+        from dataclasses import replace
+
+        profile = {
+            "enabled": True,
+            "city_slug": "tanger",
+            "source_ids": ["pharmacies-docteurs-tanger", "aidoctor-tanger"],
+            "expected_lineage_groups": ["pharmacies-docteurs.ma", "aidoctor.ma"],
+            "expected_domains": ["pharmacies-docteurs.ma", "aidoctor.ma"],
+            "allowed_duty_type_pair": ["24h", "day"],
+            "resolved_duty_type": "day",
+            "window_policy": "intersection",
+            "resolved_day_window": ["09:00", "21:00"],
+            "require_unique_one_to_one": True,
+            "require_current_collected_at": True,
+        }
+        tomorrow = TODAY + timedelta(days=1)
+        starts = datetime.combine(TODAY, time(9, 0), TZ).isoformat()
+        full_day_end = datetime.combine(tomorrow, time(9, 0), TZ).isoformat()
+        day_end = datetime.combine(TODAY, time(21, 0), TZ).isoformat()
+
+        def observation(source_id, domain, lineage, name, phone, duty, end):
+            return CollectedRecord(
+                city_slug="tanger",
+                pharmacy_name=name,
+                canonical_key=normalize_name(name),
+                duty_type=duty,
+                starts_at=starts,
+                ends_at=end,
+                collected_at=GENERATED,
+                source_id=source_id,
+                source_domain=domain,
+                source_url=f"https://{domain}/current-duty",
+                source_record_id=f"{source_id}-{normalize_name(name)}",
+                phone=phone,
+                source_name=domain,
+                lineage_group=lineage,
+                extraction_mode="factual_synthesis",
+            )
+
+        pd = observation(
+            "pharmacies-docteurs-tanger", "pharmacies-docteurs.ma",
+            "pharmacies-docteurs.ma", "Pharmacie Souani", "+212539939868",
+            "24h", full_day_end,
+        )
+        ai = observation(
+            "aidoctor-tanger", "aidoctor.ma", "aidoctor.ma",
+            "Pharmacie Grande Souani", "+212539939868", "day", day_end,
+        )
+
+        entries = fuse_records([pd, ai], deterministic_profile=profile)
+        self.assertEqual(len(entries), 1)
+        same_lineage_ai = replace(ai, lineage_group="pharmacies-docteurs.ma")
+        self.assertEqual(fuse_records([pd, same_lineage_ai], deterministic_profile=profile), [])
+        duplicate_pd = replace(pd, source_record_id="duplicate-pharmacies-docteurs-record")
+        self.assertEqual(
+            fuse_records([pd, duplicate_pd, ai], deterministic_profile=profile),
+            [],
+        )
+        entry = entries[0]
+        self.assertEqual(entry.pharmacy_name, "Pharmacie Souani")
+        self.assertEqual(entry.duty_type, "day")
+        self.assertEqual(entry.starts_at, starts)
+        self.assertEqual(entry.ends_at, day_end)
+        self.assertEqual(entry.phone, "+212539939868")
+        self.assertIn("name_variant_normalized", entry.contact_warnings)
+        self.assertEqual(set(entry.lineage_groups), {"pharmacies-docteurs.ma", "aidoctor.ma"})
+        self.assertEqual(set(entry.source_ids), {"pharmacies-docteurs-tanger", "aidoctor-tanger"})
+
+        document = build_document(entries, TODAY.isoformat(), GENERATED)
+        validate_document(document, TODAY, minimum_tanger=1)
+
+    def test_deterministic_phone_anchor_rejects_a_neighborhood_name_with_reused_phone(self):
+        from datetime import datetime, time
+
+        profile = {
+            "enabled": True,
+            "city_slug": "tanger",
+            "source_ids": ["pharmacies-docteurs-tanger", "aidoctor-tanger"],
+            "expected_lineage_groups": ["pharmacies-docteurs.ma", "aidoctor.ma"],
+            "expected_domains": ["pharmacies-docteurs.ma", "aidoctor.ma"],
+            "allowed_duty_type_pair": ["24h", "day"],
+            "resolved_duty_type": "day",
+            "window_policy": "intersection",
+            "resolved_day_window": ["09:00", "21:00"],
+        }
+        starts = datetime.combine(TODAY, time(9, 0), TZ).isoformat()
+        pd_end = datetime.combine(TODAY + timedelta(days=1), time(9, 0), TZ).isoformat()
+        ai_end = datetime.combine(TODAY, time(21, 0), TZ).isoformat()
+
+        def observation(source_id, domain, lineage, name, phone, duty, end):
+            return CollectedRecord(
+                city_slug="tanger", pharmacy_name=name, canonical_key=normalize_name(name),
+                duty_type=duty, starts_at=starts, ends_at=end, collected_at=GENERATED,
+                source_id=source_id, source_domain=domain, source_url=f"https://{domain}/roster",
+                source_record_id=f"{source_id}-{normalize_name(name)}", phone=phone,
+                source_name=domain, lineage_group=lineage,
+            )
+
+        pd = observation(
+            "pharmacies-docteurs-tanger", "pharmacies-docteurs.ma",
+            "pharmacies-docteurs.ma", "Al Aouama العوامة (1 pharmacie)",
+            "+212601440335", "24h", pd_end,
+        )
+        ai = observation(
+            "aidoctor-tanger", "aidoctor.ma", "aidoctor.ma",
+            "Pharmacie Salmoun", "+212601440335", "day", ai_end,
+        )
+        self.assertEqual(fuse_records([pd, ai], deterministic_profile=profile), [])
+
+    def test_deterministic_name_anchor_allows_missing_but_not_conflicting_phone(self):
+        from datetime import datetime, time
+        from dataclasses import replace
+
+        profile = {
+            "enabled": True,
+            "city_slug": "tanger",
+            "source_ids": ["pharmacies-docteurs-tanger", "aidoctor-tanger"],
+            "expected_lineage_groups": ["pharmacies-docteurs.ma", "aidoctor.ma"],
+            "expected_domains": ["pharmacies-docteurs.ma", "aidoctor.ma"],
+            "allowed_duty_type_pair": ["24h", "day"],
+            "resolved_duty_type": "day",
+            "window_policy": "intersection",
+            "resolved_day_window": ["09:00", "21:00"],
+        }
+        starts = datetime.combine(TODAY, time(9, 0), TZ).isoformat()
+        pd_end = datetime.combine(TODAY + timedelta(days=1), time(9, 0), TZ).isoformat()
+        ai_end = datetime.combine(TODAY, time(21, 0), TZ).isoformat()
+
+        def observation(source_id, domain, lineage, phone, duty, end):
+            name = "Pharmacie Test Al Amal"
+            return CollectedRecord(
+                city_slug="tanger", pharmacy_name=name, canonical_key=normalize_name(name),
+                duty_type=duty, starts_at=starts, ends_at=end, collected_at=GENERATED,
+                source_id=source_id, source_domain=domain, source_url=f"https://{domain}/roster",
+                source_record_id=f"{source_id}-test-al-amal", phone=phone,
+                source_name=domain, lineage_group=lineage,
+            )
+
+        pd = observation(
+            "pharmacies-docteurs-tanger", "pharmacies-docteurs.ma",
+            "pharmacies-docteurs.ma", None, "24h", pd_end,
+        )
+        ai = observation(
+            "aidoctor-tanger", "aidoctor.ma", "aidoctor.ma",
+            "+212539123456", "day", ai_end,
+        )
+        entries = fuse_records([pd, ai], deterministic_profile=profile)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].phone, "+212539123456")
+        self.assertIn("phone_missing_on_one_source", entries[0].contact_warnings)
+
+        pd_with_phone = replace(pd, phone="+212539000001")
+        conflicting = replace(ai, phone="+212539654321")
+        self.assertEqual(
+            fuse_records([pd_with_phone, conflicting], deterministic_profile=profile),
+            [],
+        )
+        invalid_phone = replace(ai, phone="not-a-valid-Moroccan-number")
+        self.assertEqual(
+            fuse_records([replace(pd, phone=None), invalid_phone], deterministic_profile=profile),
+            [],
+        )
+
     def test_factual_synthesis_publishes_after_two_independent_lineages_without_reuse_permission(self):
         records = parse_fixture("24h_source.html", source("a", "a.example", "tanger_24h", reuse=False))
         records += parse_fixture("24h_source.html", source("b", "b.example", "tanger_24h", reuse=False))
@@ -687,6 +852,15 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
         )
         self.assertFalse(value["policy"]["factual_synthesis_requires_reuse_permission"])
         self.assertFalse(value["policy"]["primary_extraction_verification"]["enabled"])
+        profile = value["policy"]["deterministic_corroboration"]
+        self.assertTrue(profile["enabled"])
+        self.assertEqual(profile["source_ids"], ["pharmacies-docteurs-tanger", "aidoctor-tanger"])
+        self.assertEqual(profile["expected_lineage_groups"], ["pharmacies-docteurs.ma", "aidoctor.ma"])
+        self.assertEqual(profile["expected_domains"], ["pharmacies-docteurs.ma", "aidoctor.ma"])
+        self.assertEqual(profile["allowed_duty_type_pair"], ["24h", "day"])
+        self.assertEqual(profile["resolved_duty_type"], "day")
+        self.assertEqual(profile["window_policy"], "intersection")
+        self.assertTrue(profile["require_unique_one_to_one"])
         self.assertEqual(
             set(value["policy"]["reuse_permission_required_modes"]),
             {"full_republish", "official_override"},
@@ -851,6 +1025,39 @@ class ExtendedCollectorTests(unittest.TestCase):
         )
         with self.assertRaisesRegex(ValueError, "one-day local interval"):
             parse_schedule_html(malformed_range, src, TODAY)
+
+    def test_pharmacies_docteurs_excludes_neighborhood_rollup_cards(self):
+        tomorrow = TODAY + timedelta(days=1)
+        html = f"""<html><body>
+          <p class="pharmacy-city-period">
+            <time datetime="{TODAY.isoformat()}">{_date_label(TODAY)}</time>
+            <time datetime="{tomorrow.isoformat()}">{_date_label(tomorrow)}</time>
+          </p>
+          <ul>
+            <li class="pharmacy-card">
+              <h4>Al Aouama العوامة (1 pharmacie)</h4>
+              <p>Garde 24h/24</p>
+              <p>Téléphone: +212601440335</p>
+            </li>
+            <li class="pharmacy-card">
+              <h4>Pharmacie Salmoun</h4>
+              <p>Garde 24h/24</p>
+              <p>Téléphone: +212601440335</p>
+            </li>
+          </ul>
+        </body></html>"""
+        src = source(
+            "pharmacies-docteurs-tanger",
+            "pharmacies-docteurs.ma",
+            "html",
+            reuse=False,
+            lineage_group="pharmacies-docteurs.ma",
+        )
+
+        records = parse_schedule_html(html, src, TODAY)
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0].pharmacy_name, "Pharmacie Salmoun")
+        self.assertEqual(records[0].phone, "+212601440335")
 
     def test_annuaire_gratuit_tanger_uses_its_twelve_day_cards_and_23h_close(self):
         src = source(

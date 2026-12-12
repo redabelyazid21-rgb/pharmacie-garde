@@ -3,15 +3,15 @@
     "assilah": "unavailable",
     "tanger": "available"
   },
-  "date": "2026-12-11",
-  "generated_at": "2026-12-11T20:34:02.929029+00:00",
+  "date": "2026-12-12",
+  "generated_at": "2026-12-12T21:32:52.999203+01:00",
   "latest_file": "latest.json",
   "schema_version": "1.0.0",
-  "sha256": "e1000bad5f8a68e36015d8ccb6ab9bedc0818a62a8219001f521973a61310ef5",
-  "size_bytes": 12210,
+  "sha256": "09aea82bda064dfb446506d1b3f977017f796f7d1d8ad0e9c31bdc3054f37a34",
+  "size_bytes": 12136,
   "source_ids": [
-    "pharmap-tanger",
-    "tanger-duty-relay"
+    "aidoctor-tanger",
+    "pharmacies-docteurs-tanger"
   ],
   "status": "available"
 }

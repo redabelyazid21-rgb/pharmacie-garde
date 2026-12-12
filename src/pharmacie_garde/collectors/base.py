@@ -351,6 +351,14 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date,
             clean_name,
         ):
             return
+        if (
+            source.source_id == "pharmacies-docteurs-tanger"
+            and re.search(r"(?i)\(\s*\d+\s+pharmacie?s?\s*\)\s*$", clean_name)
+        ):
+            # This source also renders neighborhood roll-ups such as
+            # "Al Aouama (1 pharmacie)". They are not pharmacy identities and
+            # can inherit the phone of the pharmacy listed elsewhere on the page.
+            return
         if re.search(r"(?i)(?:informations? de garde divergent|donnees? divergentes|horaire divergent)", text):
             return
         duty = _duty_type(text)

@@ -158,7 +158,11 @@ def sync() -> int:
         .get("primary_extraction_verification", {})
         .get("enabled", False)
     )
-    entries = fuse_records(records, allow_same_lineage_verification=allow_same_lineage)
+    entries = fuse_records(
+        records,
+        allow_same_lineage_verification=allow_same_lineage,
+        deterministic_profile=config.get("policy", {}).get("deterministic_corroboration"),
+    )
     reasons = {}
     if not entries:
         reasons["tanger"] = (

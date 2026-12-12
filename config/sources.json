@@ -71,7 +71,8 @@
       "source_name": "aidoctor.ma",
       "lineage_group": "aidoctor.ma",
       "republish_allowed": false,
-      "permission_evidence_url": null
+      "permission_evidence_url": null,
+      "notes": "This source labels its current roster as day duty (09:00-21:00). It is independently grouped from pharmacies-docteurs.ma. Cross-source matches are accepted only through the configured one-to-one identity matcher; a 24h/day label disagreement resolves to the verified intersection window and is published as day."
     },
     {
       "source_id": "annuaire-gratuit-tanger-day",
@@ -277,6 +278,38 @@
       "official_override"
     ],
     "require_independent_lineage_groups": 2,
+    "deterministic_corroboration": {
+      "enabled": true,
+      "city_slug": "tanger",
+      "source_ids": [
+        "pharmacies-docteurs-tanger",
+        "aidoctor-tanger"
+      ],
+      "expected_lineage_groups": [
+        "pharmacies-docteurs.ma",
+        "aidoctor.ma"
+      ],
+      "expected_domains": [
+        "pharmacies-docteurs.ma",
+        "aidoctor.ma"
+      ],
+      "identity_rules": {
+        "phone_anchor": "exact_normalized_moroccan_phone_plus_a_shared_distinctive_name_token",
+        "name_anchor": "exact_normalized_name_with_no_conflicting_phone"
+      },
+      "require_unique_one_to_one": true,
+      "require_current_collected_at": true,
+      "allowed_duty_type_pair": [
+        "24h",
+        "day"
+      ],
+      "resolved_duty_type": "day",
+      "window_policy": "intersection",
+      "resolved_day_window": [
+        "09:00",
+        "21:00"
+      ]
+    },
     "lineage_groups": {
       "syndicat-pharmaciens-officine-tanger": [
         "tanger-duty-relay",
