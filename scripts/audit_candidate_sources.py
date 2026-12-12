@@ -2,6 +2,7 @@
 
 
 
+
 from __future__ import annotations
 
 import json
@@ -192,13 +193,29 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                         item = entry.get("item") if isinstance(entry.get("item"), dict) else entry
                         if not isinstance(item, dict):
                             continue
+                        raw_hours = item.get("specialOpeningHoursSpecification") or item.get("openingHoursSpecification") or []
+                        if isinstance(raw_hours, dict):
+                            raw_hours = [raw_hours]
+                        hours_schema = []
+                        for hours in raw_hours[:3] if isinstance(raw_hours, list) else []:
+                            if isinstance(hours, dict):
+                                hours_schema.append({
+                                    "keys": sorted(hours.keys())[:20],
+                                    "opens": hours.get("opens"),
+                                    "closes": hours.get("closes"),
+                                    "validFrom": hours.get("validFrom"),
+                                    "validThrough": hours.get("validThrough"),
+                                    "dayOfWeek_count": len(hours.get("dayOfWeek", [])) if isinstance(hours.get("dayOfWeek"), list) else int(bool(hours.get("dayOfWeek"))),
+                                })
                         item_samples.append({
                             "outer_keys": sorted(entry.keys())[:20],
                             "item_keys": sorted(item.keys())[:30],
+                            "item_type": item.get("@type"),
                             "name_type": type(item.get("name")).__name__,
                             "url_present": bool(item.get("url")),
                             "telephone_present": bool(item.get("telephone")),
                             "address_present": bool(item.get("address")),
+                            "hours_schema": hours_schema,
                             "description_length": len(str(item.get("description") or "")),
                         })
                 json_ld_signatures.append({
