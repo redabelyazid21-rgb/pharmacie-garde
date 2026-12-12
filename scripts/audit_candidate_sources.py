@@ -4,6 +4,7 @@
 
 
 
+
 from __future__ import annotations
 
 import json
@@ -58,12 +59,15 @@ CANDIDATES = (
     ("tanger-duty-relay", "tanger", "https://pharmaciedegarde-tanger.com/", "syndicat-lineage-primary"),
     ("pharmap-tanger", "tanger", "https://pharmap.ma/tanger", "syndicat-lineage-corrob"),
     ("aidoctor-tanger", "tanger", "https://aidoctor.ma/pharmacie-de-garde/tanger", "independent-candidate"),
-    ("sahha-tanger", "tanger", "https://sahha.ma/pharmacie-de-garde/tanger/", "independent-candidate"),
-    ("med-ma-tanger-night", "tanger", "https://www.med.ma/pharmacie/garde-24-24/tanger", "candidate"),
-    ("med-ma-tanger-day", "tanger", "https://www.med.ma/pharmacie/garde-jour/tanger", "candidate"),
+    ("sahha-tanger", "tanger", "https://sahha.ma/pharmacie-de-garde/tanger/", "independent-candidate-http-403-prior"),
+    ("annuaire-gratuit-tanger-day", "tanger", "https://www.annuaire-gratuit.ma/pharmacie-garde-tanger/garde-jour.html", "unknown-lineage-current-day-list"),
+    ("sosdoc-tanger-duty", "tanger", "https://sosdoc.ma/ar/pharmacies-de-garde/tangier", "unknown-lineage-current-day-list"),
+    ("med-ma-tanger-night", "tanger", "https://www.med.ma/pharmacie/garde-24-24/tanger", "directory-candidate-not-yet-verified-as-duty-feed"),
+    ("med-ma-tanger-day", "tanger", "https://www.med.ma/pharmacie/garde-jour/tanger", "directory-candidate-not-yet-verified-as-duty-feed"),
     ("lespagesmaghreb-home", "tanger", "https://www.lespagesmaghreb.com/", "home-page-only-unverified"),
-    ("aidoctor-assilah", "assilah", "https://aidoctor.ma/pharmacie-de-garde/assilah", "independent-candidate"),
-    ("sahha-assilah", "assilah", "https://sahha.ma/pharmacie-de-garde/asilah/", "independent-candidate"),
+    ("aidoctor-assilah", "assilah", "https://aidoctor.ma/pharmacie-de-garde/assilah", "independent-candidate-http-404-prior"),
+    ("sahha-assilah", "assilah", "https://sahha.ma/pharmacie-de-garde/asilah/", "independent-candidate-http-403-prior"),
+    ("annuaire-gratuit-assilah", "assilah", "https://www.annuaire-gratuit.ma/pharmacie-garde-asilah.html", "current-day-list-to-be-verified"),
 )
 
 def robots_allow(session: requests.Session, url: str) -> tuple[bool, str]:
@@ -290,7 +294,8 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                     url=url,
                     enabled=True,
                     extraction_mode="factual_synthesis",
-                    lineage_group=source_id,
+                    # Unknown lineage stays unknown; a different domain is not proof of independence.
+                    lineage_group=None,
                     source_name=urlparse(url).netloc.lower(),
                 )
             try:
@@ -401,6 +406,11 @@ def main() -> int:
         ("sihamaroc-tanger-night", "aidoctor-tanger"),
         ("aidoctor-tanger", "pharmap-tanger"),
         ("sihamaroc-assilah-night", "aidoctor-assilah"),
+        ("annuaire-gratuit-tanger-day", "sosdoc-tanger-duty"),
+        ("annuaire-gratuit-tanger-day", "sihamaroc-tanger-night"),
+        ("sosdoc-tanger-duty", "sihamaroc-tanger-night"),
+        ("annuaire-gratuit-tanger-day", "aidoctor-tanger"),
+        ("sosdoc-tanger-duty", "aidoctor-tanger"),
     )
     for left_id, right_id in pairs:
         left = by_id.get(left_id, {})
