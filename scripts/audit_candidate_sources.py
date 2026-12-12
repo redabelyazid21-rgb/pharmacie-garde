@@ -1,5 +1,6 @@
 
 
+
 from __future__ import annotations
 
 import json
@@ -16,6 +17,7 @@ from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from pharmacie_garde.collectors.base import SourceConfig, parse_schedule_html
+from pharmacie_garde.normalize import normalize_name, normalize_phone
 
 USER_AGENT = (
     "pharmacie-garde-source-audit/1.0 "
@@ -29,7 +31,8 @@ CANDIDATES = (
     ("infozone-tanger", "tanger", "https://infozone.ma/pharmacies-de-garde/tanger", "syndicat-lineage-until-proven-otherwise"),
     ("pharmacies-docteurs-tanger", "tanger", "https://pharmacies-docteurs.ma/pharmacie-de-garde-tanger/", "candidate-date-sensitive"),
     ("pharmacie-en-permanence-tanger", "tanger", "https://tanger.pharmacieenpermanence.ma/", "undated-requires-anti-stale-and-independent-consensus"),
-    ("pharmap-tanger", "tanger", "https://pharmap.ma/tanger", "syndicat-lineage"),
+    ("tanger-duty-relay", "tanger", "https://pharmaciedegarde-tanger.com/", "syndicat-lineage-primary"),
+    ("pharmap-tanger", "tanger", "https://pharmap.ma/tanger", "syndicat-lineage-corrob"),
     ("aidoctor-tanger", "tanger", "https://aidoctor.ma/pharmacie-de-garde/tanger", "independent-candidate"),
     ("sahha-tanger", "tanger", "https://sahha.ma/pharmacie-de-garde/tanger/", "independent-candidate"),
     ("med-ma-tanger-night", "tanger", "https://www.med.ma/pharmacie/garde-24-24/tanger", "candidate"),
@@ -124,6 +127,7 @@ def inspect(source_id: str, city: str, url: str, today_date) -> dict:
         parsed_records = 0
         parse_duty_types = []
         parse_result = "not_run"
+        fingerprints = []
         if schedule_signal and headings:
             parsed_source = SourceConfig(
                 source_id=source_id,
@@ -148,6 +152,20 @@ def inspect(source_id: str, city: str, url: str, today_date) -> dict:
                 parsed_records = len(parsed)
                 parse_duty_types = sorted({item.duty_type for item in parsed})
                 parse_result = "parsed"
+                import hashlib
+                fingerprints = []
+                for item in parsed:
+                    name_key = normalize_name(item.pharmacy_name)
+                    phone_key = normalize_phone(item.phone) or ""
+                    window_key = "|".join((item.duty_type, item.starts_at, item.ends_at))
+                    def digest(value: str) -> str:
+                        return hashlib.sha256(value.encode("utf-8")).hexdigest()
+                    fingerprints.append({
+                        "strict": digest("|".join((name_key, phone_key, window_key))),
+                        "name": digest("|".join((name_key, window_key))),
+                        "phone": digest("|".join((phone_key, window_key))) if phone_key else None,
+                    })
+
             except Exception as exc:
                 parse_result = f"rejected_{type(exc).__name__}:{str(exc)[:100]}"
         return {
@@ -162,6 +180,8 @@ def inspect(source_id: str, city: str, url: str, today_date) -> dict:
             "parsed_records": parsed_records,
             "parse_duty_types": parse_duty_types,
             "parse_result": parse_result,
+            "fingerprints": fingerprints,
+            "lineage_group": parsed_source.lineage_group if schedule_signal and headings and parse_result == "parsed" else None,
         }
     except requests.RequestException as exc:
         return {"http_status": None, "robots": robots_result, "final_url": None,
@@ -181,7 +201,31 @@ def main() -> int:
         result = inspect(source_id, city, url, today_date)
         row = {"source_id": source_id, "city": city, "lineage_note": lineage_note, **result}
         results.append(row)
-        print(json.dumps(row, ensure_ascii=True, sort_keys=True))
+        print(json.dumps({key: value for key, value in row.items() if key != "fingerprints"}, ensure_ascii=True, sort_keys=True))
+    by_id = {item["source_id"]: item for item in results}
+    pairs = (
+        ("tanger-duty-relay", "pharmap-tanger"),
+        ("sihamaroc-tanger-night", "pharmap-tanger"),
+        ("sihamaroc-tanger-night", "aidoctor-tanger"),
+        ("aidoctor-tanger", "pharmap-tanger"),
+        ("sihamaroc-assilah-night", "aidoctor-assilah"),
+    )
+    for left_id, right_id in pairs:
+        left = by_id.get(left_id, {})
+        right = by_id.get(right_id, {})
+        left_fps = left.get("fingerprints", [])
+        right_fps = right.get("fingerprints", [])
+        report = {}
+        for key in ("strict", "name", "phone"):
+            lvalues = {item[key] for item in left_fps if item.get(key)}
+            rvalues = {item[key] for item in right_fps if item.get(key)}
+            report[key] = len(lvalues & rvalues)
+        print(json.dumps({
+            "corroboration_pair": [left_id, right_id],
+            "left_lineage": left.get("lineage_group"),
+            "right_lineage": right.get("lineage_group"),
+            "matching_duty_windows": report,
+        }, ensure_ascii=True, sort_keys=True))
     eligible = [
         item for item in results
         if item["http_status"] == 200
