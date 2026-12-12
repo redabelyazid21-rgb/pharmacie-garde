@@ -1,15 +1,21 @@
+
+
 from __future__ import annotations
 
 import json
 import re
 import sys
 from datetime import datetime
+from pathlib import Path
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
 from zoneinfo import ZoneInfo
 
 import requests
 from bs4 import BeautifulSoup
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from pharmacie_garde.collectors.base import SourceConfig, parse_schedule_html
 
 USER_AGENT = (
     "pharmacie-garde-source-audit/1.0 "
@@ -51,7 +57,7 @@ def robots_allow(session: requests.Session, url: str) -> tuple[bool, str]:
     except requests.RequestException as exc:
         return False, f"robots_unavailable_{type(exc).__name__}"
 
-def inspect(url: str) -> dict:
+def inspect(source_id: str, city: str, url: str, today_date) -> dict:
     session = requests.Session()
     session.headers.update({
         "User-Agent": USER_AGENT,
@@ -63,7 +69,8 @@ def inspect(url: str) -> dict:
         session.close()
         return {"http_status": None, "robots": robots_result, "final_url": None,
                 "content_type": None, "page_date": None, "pharmacy_headings": 0,
-                "schedule_signal": False, "candidate_status": "not_fetched_robots"}
+                "schedule_signal": False, "candidate_status": "not_fetched_robots",
+                "parsed_records": 0, "parse_duty_types": [], "parse_result": "not_run"}
     try:
         response = session.get(url, timeout=(5, 15), allow_redirects=True)
         status = response.status_code
@@ -72,15 +79,18 @@ def inspect(url: str) -> dict:
         if urlparse(final_url).scheme != "https":
             return {"http_status": status, "robots": robots_result, "final_url": final_url,
                     "content_type": content_type, "page_date": None, "pharmacy_headings": 0,
-                    "schedule_signal": False, "candidate_status": "redirected_off_https"}
+                    "schedule_signal": False, "candidate_status": "redirected_off_https",
+                    "parsed_records": 0, "parse_duty_types": [], "parse_result": "not_run"}
         if status != 200:
             return {"http_status": status, "robots": robots_result, "final_url": final_url,
                     "content_type": content_type, "page_date": None, "pharmacy_headings": 0,
-                    "schedule_signal": False, "candidate_status": "http_not_200"}
+                    "schedule_signal": False, "candidate_status": "http_not_200",
+                    "parsed_records": 0, "parse_duty_types": [], "parse_result": "not_run"}
         if len(response.content) > MAX_BYTES or "html" not in content_type:
             return {"http_status": status, "robots": robots_result, "final_url": final_url,
                     "content_type": content_type, "page_date": None, "pharmacy_headings": 0,
-                    "schedule_signal": False, "candidate_status": "not_bounded_html"}
+                    "schedule_signal": False, "candidate_status": "not_bounded_html",
+                    "parsed_records": 0, "parse_duty_types": [], "parse_result": "not_run"}
         soup = BeautifulSoup(response.text, "html.parser")
         page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
         headings = {
@@ -110,6 +120,36 @@ def inspect(url: str) -> dict:
             status_label = "http_200_undated_requires_anti_stale"
         else:
             status_label = "http_200_dated_schedule_candidate"
+
+        parsed_records = 0
+        parse_duty_types = []
+        parse_result = "not_run"
+        if schedule_signal and headings:
+            parsed_source = SourceConfig(
+                source_id=source_id,
+                domain=urlparse(url).netloc.lower(),
+                city_slug=city,
+                collector="html",
+                url=url,
+                enabled=True,
+                extraction_mode="factual_synthesis",
+                lineage_group={
+                    "pharmap-tanger": "syndicat-pharmaciens-officine-tanger",
+                    "infozone-tanger": "syndicat-pharmaciens-officine-tanger",
+                    "sihamaroc-tanger-night": "sihamaroc.com",
+                    "sihamaroc-assilah-night": "sihamaroc.com",
+                    "aidoctor-tanger": "aidoctor.ma",
+                    "pharmacie-en-permanence-tanger": "pharmacieenpermanence.ma",
+                }.get(source_id, source_id),
+                source_name=urlparse(url).netloc.lower(),
+            )
+            try:
+                parsed = parse_schedule_html(response.text, parsed_source, today_date)
+                parsed_records = len(parsed)
+                parse_duty_types = sorted({item.duty_type for item in parsed})
+                parse_result = "parsed"
+            except Exception as exc:
+                parse_result = f"rejected_{type(exc).__name__}:{str(exc)[:100]}"
         return {
             "http_status": status,
             "robots": robots_result,
@@ -119,21 +159,26 @@ def inspect(url: str) -> dict:
             "pharmacy_headings": len(headings),
             "schedule_signal": schedule_signal,
             "candidate_status": status_label,
+            "parsed_records": parsed_records,
+            "parse_duty_types": parse_duty_types,
+            "parse_result": parse_result,
         }
     except requests.RequestException as exc:
         return {"http_status": None, "robots": robots_result, "final_url": None,
                 "content_type": None, "page_date": None, "pharmacy_headings": 0,
-                "schedule_signal": False, "candidate_status": f"fetch_error_{type(exc).__name__}"}
+                "schedule_signal": False, "candidate_status": f"fetch_error_{type(exc).__name__}",
+                "parsed_records": 0, "parse_duty_types": [], "parse_result": "not_run"}
     finally:
         session.close()
 
 def main() -> int:
-    today = datetime.now(TIMEZONE).date().isoformat()
+    today_date = datetime.now(TIMEZONE).date()
+    today = today_date.isoformat()
     print(f"GitHub Actions source audit — Morocco date {today}")
     print("No page HTML, full text, names, phone numbers or addresses are persisted.")
     results = []
     for source_id, city, url, lineage_note in CANDIDATES:
-        result = inspect(url)
+        result = inspect(source_id, city, url, today_date)
         row = {"source_id": source_id, "city": city, "lineage_note": lineage_note, **result}
         results.append(row)
         print(json.dumps(row, ensure_ascii=True, sort_keys=True))
@@ -143,9 +188,9 @@ def main() -> int:
         and item["robots"] in {"robots_allowed", "robots_http_404_no_policy_file", "robots_http_410_no_policy_file"}
         and item["schedule_signal"]
         and item["pharmacy_headings"] > 0
-        and item["candidate_status"] in {"http_200_dated_schedule_candidate", "http_200_undated_requires_anti_stale"}
+        and item["parsed_records"] > 0
     ]
-    print("Candidate URLs with HTTP 200 + permitted robots + pharmacy schedule headings:",
+    print("Candidate URLs with HTTP 200 + permitted robots + actual records from current parser:",
           ", ".join(item["source_id"] for item in eligible) or "none")
     # This audit never authorizes extraction or publication; the producer applies all evidence gates.
     return 0
