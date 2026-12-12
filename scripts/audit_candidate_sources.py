@@ -1,5 +1,6 @@
 
 
+
 from __future__ import annotations
 
 import json
@@ -146,15 +147,51 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                 heading_structure.append({
                     "tag": node.name,
                     "class": node.get("class", []),
+                    "text_length": len(node.get_text(" ", strip=True)),
                     "parent_tag": parent.name if parent else None,
                     "parent_class": parent.get("class", []) if parent else [],
+                })
+            li_signatures = []
+            for node in soup.find_all("li"):
+                value = re.sub(r"\\s+", " ", node.get_text(" ", strip=True))
+                phone_signal = bool(re.search(r"(?:\\+212|0[5-7])(?:[ .()-]*\\d){8,10}", value))
+                duty_signals = {
+                    "24h": bool(re.search(r"24\\s*h|24\\s*heures?", value, re.I)),
+                    "night": bool(re.search(r"nuit|night", value, re.I)),
+                    "day": bool(re.search(r"jour|day", value, re.I)),
+                    "weekend": bool(re.search(r"week\\s*-?\\s*end", value, re.I)),
+                }
+                if len(value) >= 20 and (phone_signal or any(duty_signals.values())):
+                    child_tags = Counter(child.name for child in node.find_all(True, recursive=False))
+                    li_signatures.append({
+                        "class": node.get("class", []),
+                        "text_length": len(value),
+                        "phone_signal": phone_signal,
+                        "duty_signals": duty_signals,
+                        "child_tags": dict(child_tags),
+                        "parent_tag": node.parent.name if node.parent else None,
+                        "parent_class": node.parent.get("class", []) if node.parent else [],
+                    })
+                if len(li_signatures) >= 40:
+                    break
+            json_ld_signatures = []
+            for script in soup.find_all("script", type="application/ld+json")[:10]:
+                try:
+                    payload = json.loads(script.string or script.get_text())
+                except (TypeError, ValueError):
+                    continue
+                objects = payload if isinstance(payload, list) else [payload]
+                json_ld_signatures.append({
+                    "top_level_types": [str(item.get("@type")) for item in objects if isinstance(item, dict)][:5],
+                    "graph_count": sum(len(item.get("@graph", [])) for item in objects if isinstance(item, dict)),
+                    "item_list_count": sum(len(item.get("itemListElement", [])) for item in objects if isinstance(item, dict)),
                 })
             dom_structure = {
                 "element_counts": {tag: len(soup.find_all(tag)) for tag in ("article", "h1", "h2", "h3", "h4", "table", "tr", "li")},
                 "class_counts": dict(class_counts.most_common(35)),
                 "heading_structure": heading_structure,
-                "json_ld_scripts": len(soup.find_all("script", type="application/ld+json")),
-                "application_json_scripts": len(soup.find_all("script", type="application/json")),
+                "li_signatures": li_signatures,
+                "json_ld_signatures": json_ld_signatures,
             }
         headings = {
             re.sub(r"\s+", " ", node.get_text(" ", strip=True)).casefold()
