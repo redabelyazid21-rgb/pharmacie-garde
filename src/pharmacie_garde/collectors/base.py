@@ -1,3 +1,5 @@
+
+
 from __future__ import annotations
 
 import hashlib
@@ -351,6 +353,100 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date,
             extraction_mode=source.extraction_mode,
             verification_role=source.verification_role,
         ))
+
+    # SIHA publishes its night roster as JSON-LD ItemList entries, not HTML cards.
+    # Accept only an explicit split overnight interval for the current Morocco date:
+    # 20:00-23:59 followed by 00:00-08:00 across the same validFrom/validThrough span.
+    # Full-day 00:00-23:59 entries are deliberately ignored because their duty
+    # classification is ambiguous on a /nuit page.
+    if source.source_id == "sihamaroc-tanger-night" and source.city_slug == "tanger":
+        siha_structured_count = 0
+        expected_from = today.isoformat()
+        expected_through = (today + timedelta(days=1)).isoformat()
+        for script in soup.find_all("script", type="application/ld+json"):
+            raw = script.string or script.get_text()
+            if not raw:
+                continue
+            try:
+                payload = json.loads(raw)
+            except (TypeError, ValueError):
+                continue
+            objects = payload if isinstance(payload, list) else [payload]
+            for top in objects:
+                if not isinstance(top, dict):
+                    continue
+                candidates = [top]
+                if isinstance(top.get("@graph"), list):
+                    candidates.extend(item for item in top["@graph"] if isinstance(item, dict))
+                for candidate in candidates:
+                    if candidate.get("@type") != "ItemList":
+                        continue
+                    entries = candidate.get("itemListElement")
+                    if not isinstance(entries, list):
+                        continue
+                    for entry in entries:
+                        if not isinstance(entry, dict):
+                            continue
+                        pharmacy = entry.get("item") if isinstance(entry.get("item"), dict) else entry
+                        if not isinstance(pharmacy, dict) or pharmacy.get("@type") != "Pharmacy":
+                            continue
+                        name = re.sub(r"\s+", " ", str(pharmacy.get("name") or "")).strip()
+                        if not name or not re.search(r"(?i)\b(pharmacie|pharmacy)\b", name):
+                            continue
+                        specifications = pharmacy.get("specialOpeningHoursSpecification") or []
+                        if isinstance(specifications, dict):
+                            specifications = [specifications]
+                        if not isinstance(specifications, list):
+                            continue
+                        intervals = set()
+                        for specification in specifications:
+                            if not isinstance(specification, dict):
+                                continue
+                            if (
+                                specification.get("validFrom") != expected_from
+                                or specification.get("validThrough") != expected_through
+                            ):
+                                continue
+                            opens = str(specification.get("opens") or "")
+                            closes = str(specification.get("closes") or "")
+                            if re.fullmatch(r"\d{2}:\d{2}", opens) and re.fullmatch(r"\d{2}:\d{2}", closes):
+                                intervals.add((opens, closes))
+                        if ("20:00", "23:59") not in intervals or ("00:00", "08:00") not in intervals:
+                            continue
+                        key = normalize_name(name)
+                        identity = (key, "night", today.isoformat(), "20:00-08:00")
+                        if identity in seen:
+                            continue
+                        seen.add(identity)
+                        start = datetime.combine(today, wall_time(20, 0), TZ)
+                        end = datetime.combine(today + timedelta(days=1), wall_time(8, 0), TZ)
+                        record_id = hashlib.sha256(
+                            f"{source.source_id}|{today.isoformat()}|{key}|night|{start.isoformat()}|{end.isoformat()}".encode()
+                        ).hexdigest()
+                        output.append(CollectedRecord(
+                            city_slug=source.city_slug,
+                            pharmacy_name=name,
+                            canonical_key=key,
+                            duty_type="night",
+                            starts_at=start.isoformat(),
+                            ends_at=end.isoformat(),
+                            collected_at=collected_at,
+                            source_id=source.source_id,
+                            source_domain=source.domain,
+                            source_url=source.url,
+                            source_record_id=record_id,
+                            republish_allowed=False,
+                            permission_evidence_url=None,
+                            phone=extract_phone(str(pharmacy.get("telephone") or "")),
+                            address=None,
+                            source_name=source.source_name or source.domain,
+                            lineage_group=source.lineage_group,
+                            extraction_mode=source.extraction_mode,
+                            verification_role=None,
+                        ))
+                        siha_structured_count += 1
+        if siha_structured_count:
+            return output
 
     # Structured first-party data is preferred when a source exposes an explicit,
     # dated pharmacy list (for example an application/json pharmacies payload).

@@ -3,6 +3,7 @@
 
 
 
+
 from __future__ import annotations
 
 import hashlib
@@ -199,6 +200,78 @@ class CollectorTests(unittest.TestCase):
             {item.freshness_evidence for item in restored.cities["tanger"].entries},
             {item.freshness_evidence for item in document.cities["tanger"].entries},
         )
+    def test_sihamaroc_jsonld_extracts_only_explicit_split_night_hours(self):
+        import json
+        from dataclasses import replace
+
+        entries = []
+        for index in range(1, 9):
+            if index <= 7:
+                hours = [
+                    {
+                        "@type": "OpeningHoursSpecification",
+                        "validFrom": TODAY.isoformat(),
+                        "validThrough": (TODAY + timedelta(days=1)).isoformat(),
+                        "opens": "20:00",
+                        "closes": "23:59",
+                    },
+                    {
+                        "@type": "OpeningHoursSpecification",
+                        "validFrom": TODAY.isoformat(),
+                        "validThrough": (TODAY + timedelta(days=1)).isoformat(),
+                        "opens": "00:00",
+                        "closes": "08:00",
+                    },
+                ]
+            else:
+                # A full-day interval has no safe night classification and must be ignored.
+                hours = [{
+                    "@type": "OpeningHoursSpecification",
+                    "validFrom": TODAY.isoformat(),
+                    "validThrough": (TODAY + timedelta(days=1)).isoformat(),
+                    "opens": "00:00",
+                    "closes": "23:59",
+                }]
+            entries.append({
+                "@type": "ListItem",
+                "position": index,
+                "item": {
+                    "@type": "Pharmacy",
+                    "name": f"Pharmacie Test {index}",
+                    "telephone": f"+21253900000{index}",
+                    "address": {"@type": "PostalAddress", "streetAddress": "Must never be published"},
+                    "specialOpeningHoursSpecification": hours,
+                },
+            })
+        payload = {"@context": "https://schema.org", "@type": "ItemList", "itemListElement": entries}
+        html = (
+            f"<html><body><h1>Pharmacies de garde à Tanger {_date_label(TODAY)}</h1>"
+            f"<script type='application/ld+json'>{json.dumps(payload)}</script></body></html>"
+        )
+        siha_source = source("sihamaroc-tanger-night", "sihamaroc.com", "html", reuse=False, lineage_group="sihamaroc.com")
+        records = parse_schedule_html(html, siha_source, TODAY)
+        self.assertEqual(len(records), 7)
+        self.assertTrue(all(record.duty_type == "night" for record in records))
+        self.assertTrue(all(record.starts_at == datetime.combine(TODAY, time(20, 0), TZ).isoformat() for record in records))
+        self.assertTrue(all(record.ends_at == datetime.combine(TODAY + timedelta(days=1), time(8, 0), TZ).isoformat() for record in records))
+        self.assertTrue(all(record.phone and record.address is None for record in records))
+
+        corroborator = replace(
+            records[0],
+            source_id="independent-corroborator",
+            source_domain="independent.example",
+            source_url="https://independent.example/duty",
+            source_record_id="independent-record",
+            source_name="independent.example",
+            lineage_group="independent.example",
+        )
+        fused = fuse_records([records[0], corroborator])
+        self.assertEqual(len(fused), 1)
+        self.assertEqual(fused[0].source_tier, "multi_source_synthesis")
+        self.assertEqual(set(fused[0].lineage_groups), {"sihamaroc.com", "independent.example"})
+        same_lineage = replace(corroborator, lineage_group="sihamaroc.com")
+        self.assertEqual(fuse_records([records[0], same_lineage]), [])
+
     def test_assilah_missing_page_does_not_create_records(self):
         src = SourceConfig(
             "assilah", "assilah.example", "assilah", "tanger_day", "https://assilah.example", True,
