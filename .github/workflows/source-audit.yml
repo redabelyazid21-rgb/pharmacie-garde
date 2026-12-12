@@ -1,3 +1,5 @@
+
+
 name: Public Moroccan Pharmacy Duty Source Audit
 
 on:
@@ -6,6 +8,8 @@ on:
     paths:
       - ".github/workflows/source-audit.yml"
       - "scripts/audit_candidate_sources.py"
+      - "config/sources.json"
+      - "src/pharmacie_garde/**"
   workflow_dispatch:
 
 permissions:
@@ -23,7 +27,7 @@ jobs:
       - name: Checkout main
         uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.sha }}
 
       - name: Set up Python
         uses: actions/setup-python@v5

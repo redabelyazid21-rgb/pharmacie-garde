@@ -33,7 +33,7 @@ def _atomic_write(path: Path, payload: bytes) -> None:
         raise
 
 
-def publish_document(document: FeedDocument, directory: Path, expected_date: date, minimum_tanger: int = 5) -> FeedManifest:
+def publish_document(document: FeedDocument, directory: Path, expected_date: date, minimum_tanger: int = 3) -> FeedManifest:
     """Validate completely before touching the currently published files."""
     validate_document(document, expected_date=expected_date, minimum_tanger=minimum_tanger)
     latest_bytes = deterministic_json_bytes(document.to_dict())

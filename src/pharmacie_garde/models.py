@@ -32,13 +32,16 @@ class DutyEntry:
     contact_warnings: tuple[str, ...] = ()
     sources: tuple[str, ...] = ()
     lineage_groups: tuple[str, ...] = ()
+    freshness_evidence: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
-        for key in ("corroborated_by", "source_ids", "source_urls", "source_record_ids", "contact_warnings", "sources", "lineage_groups"):
+        for key in ("corroborated_by", "source_ids", "source_urls", "source_record_ids", "contact_warnings", "sources", "lineage_groups", "freshness_evidence"):
             result[key] = list(result[key])
         if result.get("verification_status") is None:
             result.pop("verification_status", None)
+        if not result.get("freshness_evidence"):
+            result.pop("freshness_evidence", None)
         return result
 
     @classmethod
@@ -48,7 +51,7 @@ class DutyEntry:
         if unknown:
             raise ValueError(f"unknown DutyEntry fields: {sorted(unknown)}")
         copied = dict(value)
-        for key in ("corroborated_by", "source_ids", "source_urls", "source_record_ids", "contact_warnings", "sources", "lineage_groups"):
+        for key in ("corroborated_by", "source_ids", "source_urls", "source_record_ids", "contact_warnings", "sources", "lineage_groups", "freshness_evidence"):
             if key in copied:
                 copied[key] = tuple(copied[key])
         return cls(**copied)
@@ -191,3 +194,4 @@ class CollectedRecord:
     lineage_group: str | None = None
     extraction_mode: str = "factual_synthesis"
     verification_role: str | None = None
+    freshness_basis: str | None = None

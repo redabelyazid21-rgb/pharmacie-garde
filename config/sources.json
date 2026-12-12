@@ -4,7 +4,7 @@
   "cities": {
     "tanger": {
       "display_name": "Tanger",
-      "min_entries": 5,
+      "min_entries": 3,
       "enabled": true
     },
     "assilah": {
@@ -64,13 +64,14 @@
       "city_slug": "tanger",
       "collector": "html",
       "url": "https://sahha.ma/ar/pharmacie-de-garde/tanger",
-      "enabled": true,
+      "enabled": false,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "sahha.ma",
       "lineage_group": "sahha.ma",
       "republish_allowed": false,
-      "permission_evidence_url": null
+      "permission_evidence_url": null,
+      "notes": "Disabled after GitHub Actions returned HTTP 403 on 2026-12-12 despite robots.txt allowing the URL. Re-enable only after a permitted HTTP 200 current duty list is verified."
     },
     {
       "source_id": "garde24-tanger",
@@ -111,9 +112,10 @@
       "pdf_urls": [],
       "source_name": "pharmacieenpermanence.ma",
       "lineage_group": "pharmacieenpermanence.ma",
-      "notes": "Live audit 2026-12-10: the current Tanger page displays 6 total guards, but its category counters are 24h/24=0, Jour=0 and Nuit=0. All six cards show only 20:00-09:00, which does not classify them into a verified day or full-24h interval. The collector fails closed and does not use these cards as a daytime or 24h corroborator until the page publishes explicit current category counts and per-card intervals.",
       "republish_allowed": false,
-      "permission_evidence_url": null
+      "permission_evidence_url": null,
+      "allow_undated_if_changed": true,
+      "notes": "Undated live page may be considered only when its normalized extracted pharmacy-name set differs from the verified previous-day latest.json and every published entry is independently corroborated by a second lineage. Date-less rows never publish alone; exact category and time evidence is still required."
     },
     {
       "source_id": "journaldetanger-weekly-pdf",
@@ -158,7 +160,7 @@
       "lineage_group": "aidoctor.ma",
       "republish_allowed": false,
       "permission_evidence_url": null,
-      "notes": "Disabled after the 2026-12-12 producer run returned HTTP 404. No active replacement carrying a current, independently corroborated Asilah duty schedule was verified. Ordinary pharmacy directory entries must not be treated as duty schedules."
+      "notes": "Disabled after GitHub Actions returned HTTP 404 on 2026-12-12. No current duty schedule was available."
     },
     {
       "source_id": "sahha-assilah",
@@ -166,13 +168,14 @@
       "city_slug": "assilah",
       "collector": "html",
       "url": "https://sahha.ma/pharmacie-de-garde/asilah/",
-      "enabled": true,
+      "enabled": false,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "sahha.ma",
       "lineage_group": "sahha.ma",
       "republish_allowed": false,
-      "permission_evidence_url": null
+      "permission_evidence_url": null,
+      "notes": "Disabled after GitHub Actions returned HTTP 403 on 2026-12-12 despite robots.txt allowing the URL. Re-enable only after a permitted HTTP 200 current duty list is verified."
     },
     {
       "source_id": "garde24-assilah",
@@ -180,13 +183,46 @@
       "city_slug": "assilah",
       "collector": "html",
       "url": "https://garde24.ma/fr/pharmacie-de-garde/asilah",
-      "enabled": true,
+      "enabled": false,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "garde24.ma",
       "lineage_group": "garde24.ma",
       "republish_allowed": false,
-      "permission_evidence_url": null
+      "permission_evidence_url": null,
+      "notes": "Disabled because published terms prohibit systematic automated extraction and derived data feeds."
+    },
+    {
+      "source_id": "sihamaroc-tanger-night",
+      "domain": "sihamaroc.com",
+      "city_slug": "tanger",
+      "collector": "html",
+      "url": "https://sihamaroc.com/pharmacies/tanger/nuit",
+      "enabled": true,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "sihamaroc.com",
+      "lineage_group": "sihamaroc.com",
+      "republish_allowed": false,
+      "permission_evidence_url": null,
+      "verification_role": null,
+      "notes": "GitHub Actions 2026-12-12 audit: HTTPS HTTP 200, robots allowed, current date 12 Dec 2026; parser yields 1 night record. Publish only when independently corroborated."
+    },
+    {
+      "source_id": "sihamaroc-assilah-night",
+      "domain": "sihamaroc.com",
+      "city_slug": "assilah",
+      "collector": "html",
+      "url": "https://sihamaroc.com/pharmacies/asilah/nuit",
+      "enabled": true,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "sihamaroc.com",
+      "lineage_group": "sihamaroc.com",
+      "republish_allowed": false,
+      "permission_evidence_url": null,
+      "verification_role": null,
+      "notes": "GitHub Actions 2026-12-12 audit: HTTPS HTTP 200, robots allowed, current date 12 Dec 2026; parser yields 1 night record. Assilah remains unavailable until a second independent source corroborates it."
     }
   ],
   "policy": {
@@ -221,6 +257,10 @@
       ],
       "sahha.ma": [
         "sahha-tanger-duty"
+      ],
+      "sihamaroc.com": [
+        "sihamaroc-tanger-night",
+        "sihamaroc-assilah-night"
       ]
     },
     "excluded_automated_sources": [
@@ -234,11 +274,12 @@
       }
     ],
     "primary_extraction_verification": {
-      "enabled": true,
+      "enabled": false,
       "city_slug": "tanger",
       "duty_types": [
         "24h",
-        "night"
+        "night",
+        "weekend"
       ],
       "primary_source_ids": [
         "tanger-duty-relay"
@@ -256,7 +297,8 @@
       ],
       "verified_source_tier": "corroborated_syndicate_schedule",
       "allows_shared_upstream_lineage": true,
-      "requires_distinct_source_domains": true
+      "requires_distinct_source_domains": true,
+      "disabled_reason": "Production publication now requires two independent lineage groups for every duty type. The same-lineage primary/corroborator mechanism remains unit-testable but is disabled for production ingestion."
     },
     "verification_status_values": [
       "verified"

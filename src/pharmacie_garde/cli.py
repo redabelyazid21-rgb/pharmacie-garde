@@ -3,7 +3,8 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-from datetime import datetime
+import subprocess
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -12,6 +13,8 @@ from pharmacie_garde.collectors.official_override import load_official_override
 from pharmacie_garde.fusion import build_document, fuse_records
 from pharmacie_garde.models import CityFeed, FeedDocument, TIMEZONE
 from pharmacie_garde.publisher import publish_bootstrap, publish_document, verify_published_files
+from pharmacie_garde.validator import validate_manifest
+from pharmacie_garde.normalize import normalize_name
 
 ROOT = Path(__file__).resolve().parents[2]
 FEED_DIR = ROOT / "feeds" / "tanger-assilah"
@@ -44,11 +47,49 @@ def _load_config():
             lineage_group=item.get("lineage_group"),
             source_name=item.get("source_name", item["domain"]),
             verification_role=item.get("verification_role"),
+            allow_undated_if_changed=bool(item.get("allow_undated_if_changed", False)),
         )
         for item in value.get("sources", [])
     ]
     return value, sources
 
+
+def _load_previous_day_tanger_baseline(today: date) -> tuple[date | None, set[str]]:
+    latest = FEED_DIR / "latest.json"
+    try:
+        # Read the committed Git objects, not the Windows autocrlf worktree bytes.
+        # This keeps the previous-day SHA-256 check exact and cross-platform.
+        relative_latest = latest.relative_to(ROOT).as_posix()
+        relative_manifest = (FEED_DIR / "manifest.json").relative_to(ROOT).as_posix()
+        latest_bytes = subprocess.check_output(
+            ["git", "show", f"HEAD:{relative_latest}"], cwd=ROOT
+        )
+        manifest_bytes = subprocess.check_output(
+            ["git", "show", f"HEAD:{relative_manifest}"], cwd=ROOT
+        )
+        value = json.loads(latest_bytes.decode("utf-8"))
+        manifest = json.loads(manifest_bytes.decode("utf-8"))
+        validate_manifest(latest_bytes, manifest)
+        previous_date = date.fromisoformat(value["date"])
+        tanger = value["cities"]["tanger"]
+        if manifest.get("date") != previous_date.isoformat() or manifest.get("status") != "available":
+            LOG.warning("undated-source baseline rejected: manifest date/status does not match the committed previous-day feed")
+            return None, set()
+        if previous_date != today - timedelta(days=1):
+            LOG.warning("undated-source baseline rejected: latest.date=%s expected=%s", previous_date, today - timedelta(days=1))
+            return None, set()
+        if tanger.get("date") != previous_date.isoformat() or tanger.get("status") != "available":
+            LOG.warning("undated-source baseline rejected: prior Tanger snapshot is not available/current")
+            return None, set()
+        names = {
+            normalize_name(item.get("pharmacy_name", ""))
+            for item in tanger.get("entries", [])
+            if item.get("pharmacy_name")
+        }
+        return previous_date, {name for name in names if name}
+    except Exception as exc:
+        LOG.warning("undated-source baseline unavailable: %s", exc)
+        return None, set()
 
 def _empty_document(now, reason: str) -> FeedDocument:
     date_text = now.date().isoformat()
@@ -96,7 +137,12 @@ def sync() -> int:
         source for source in sources
         if source.collector != "pdf" and source.extraction_mode in {"factual_synthesis", "full_republish"}
     ]
-    records.extend(BaseCollector(html_sources).collect(today))
+    previous_feed_date, previous_pharmacy_names = _load_previous_day_tanger_baseline(today)
+    records.extend(BaseCollector(
+        html_sources,
+        previous_feed_date=previous_feed_date,
+        previous_pharmacy_names=previous_pharmacy_names,
+    ).collect(today))
     from pharmacie_garde.collectors.pdf_ephemeral import EphemeralPDFCollector
     records.extend(EphemeralPDFCollector(sources, ROOT / "raw_inbox").collect(today))
     try:
@@ -107,7 +153,12 @@ def sync() -> int:
     except Exception as exc:
         LOG.error("official override rejected: %s", exc)
 
-    entries = fuse_records(records)
+    allow_same_lineage = bool(
+        config.get("policy", {})
+        .get("primary_extraction_verification", {})
+        .get("enabled", False)
+    )
+    entries = fuse_records(records, allow_same_lineage_verification=allow_same_lineage)
     reasons = {}
     if not entries:
         reasons["tanger"] = (
@@ -131,7 +182,7 @@ def sync() -> int:
 
     duty_counts = {
         duty_type: sum(entry.duty_type == duty_type for entry in document.cities["tanger"].entries)
-        for duty_type in ("day", "night", "24h")
+        for duty_type in ("day", "night", "24h", "weekend")
     }
     LOG.info(
         "published date=%s tanger=%s assilah=%s duty_counts=%s source_tier=%s sha256=%s",

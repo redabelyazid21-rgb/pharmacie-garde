@@ -87,8 +87,12 @@ def _clusters(records: list[CollectedRecord]) -> list[list[CollectedRecord]]:
     return output
 
 
-def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
-    """Publish independent-lineage consensus and explicitly corroborated Tanger 24h/night entries."""
+def fuse_records(
+    records: list[CollectedRecord],
+    *,
+    allow_same_lineage_verification: bool = False,
+) -> list[DutyEntry]:
+    """Publish independent-lineage consensus; same-lineage verification is test-only and disabled in production."""
     official_records = [
         record for record in records
         if record.official
@@ -147,7 +151,9 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
 
     verified_identities: set[tuple[str, str, str, str, str]] = set()
     for window_key, observations in windows.items():
-        if window_key[0] != "tanger" or window_key[1] not in {"24h", "night"}:
+        if not allow_same_lineage_verification:
+            continue
+        if window_key[0] != "tanger" or window_key[1] not in {"24h", "night", "weekend"}:
             continue
         local_duty_date = _aware_datetime(window_key[2]).astimezone(TZ).date()
         match_groups: dict[tuple[str, str], dict[tuple[str, str, str], CollectedRecord]] = defaultdict(dict)
@@ -186,6 +192,18 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
                 (record for record in group if record.verification_role == "primary_extraction"),
                 key=lambda item: (item.pharmacy_name.casefold(), item.source_id),
             )[0]
+            # If an independent lineage corroborates this pharmacy/window, publish it
+            # through the general two-lineage synthesis rather than the same-lineage tier.
+            group_lineage = primary.lineage_group.strip().casefold() if primary.lineage_group else ""
+            has_independent_match = any(
+                candidate.source_id not in source_ids
+                and candidate.lineage_group
+                and candidate.lineage_group.strip().casefold() != group_lineage
+                and _same_pharmacy(primary, candidate)
+                for candidate in observations
+            )
+            if has_independent_match:
+                continue
             verified_at = max(
                 (_aware_datetime(record.collected_at) for record in group),
                 key=lambda item: item.astimezone(timezone.utc),
@@ -273,6 +291,7 @@ def fuse_records(records: list[CollectedRecord]) -> list[DutyEntry]:
                 contact_warnings=tuple(warnings),
                 sources=tuple(sorted({record.source_name or record.source_domain for record in group})),
                 lineage_groups=lineages,
+                freshness_evidence=tuple(sorted({record.freshness_basis for record in group if record.freshness_basis})),
             ))
 
     return sorted(output, key=lambda item: (
@@ -308,14 +327,14 @@ def build_document(
     all_tiers = {item.source_tier for item in entries}
     tier = next(iter(all_tiers)) if len(all_tiers) == 1 else None
     tanger_entries = cities["tanger"].entries
-    has_24h = any(item.duty_type == "24h" for item in tanger_entries)
+    has_24h = any(item.duty_type in {"24h", "weekend"} for item in tanger_entries)
     service_notice = (
         "Call the pharmacy before travelling, especially at night. "
         "A duty listing is not real-time confirmation of opening or medicine stock."
     )
     if cities["tanger"].status == "available" and not has_24h:
         service_notice = (
-            "Coverage note: no current 24h entries met the current verification threshold. "
+            "Coverage note: no current 24h entries met the current verification threshold, and no continuous-weekend entries were verified. "
             "Their absence from this feed is not evidence that no 24h pharmacy exists. "
             "Call the pharmacy before travelling, especially at night. "
             "A duty listing is not real-time confirmation of opening or medicine stock."

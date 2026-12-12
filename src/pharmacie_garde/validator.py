@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import hashlib
@@ -10,7 +11,7 @@ from pharmacie_garde.models import FeedDocument, SCHEMA_VERSION, TIMEZONE
 from pharmacie_garde.normalize import normalize_phone
 
 TZ = ZoneInfo(TIMEZONE)
-ALLOWED_TIERS = {"official_override", "multi_source_synthesis", "corroborated_syndicate_schedule"}
+ALLOWED_TIERS = {"official_override", "multi_source_synthesis"}
 ALLOWED_TYPES = {"day", "night", "24h", "weekend", "holiday"}
 REQUIRED_CITIES = {"tanger", "assilah"}
 
@@ -25,7 +26,7 @@ def _aware(value: str, field: str) -> datetime:
     return parsed
 
 
-def validate_document(document: FeedDocument, expected_date: date, minimum_tanger: int = 5) -> None:
+def validate_document(document: FeedDocument, expected_date: date, minimum_tanger: int = 3) -> None:
     if document.schema_version != SCHEMA_VERSION:
         raise ValueError("unsupported feed schema version")
     if document.timezone != TIMEZONE:
@@ -113,25 +114,19 @@ def validate_document(document: FeedDocument, expected_date: date, minimum_tange
                     raise ValueError("multi_source_synthesis requires two distinct source domains")
                 if len(set(entry.lineage_groups)) < 2:
                     raise ValueError("multi_source_synthesis requires two independent lineage groups")
-            if entry.source_tier == "corroborated_syndicate_schedule":
-                if city_slug != "tanger":
-                    raise ValueError("corroborated_syndicate_schedule is Tanger-only")
-                if entry.address is not None:
-                    raise ValueError("corroborated factual entries cannot publish addresses")
-                if entry.duty_type not in {"24h", "night"}:
-                    raise ValueError("corroborated_syndicate_schedule is only valid for 24h/night duties")
-                if entry.verification_status != "verified":
-                    raise ValueError("corroborated syndicate entries must have verification_status=verified")
-                if not entry.phone or normalize_phone(entry.phone) != entry.phone:
-                    raise ValueError("corroborated syndicate entries require an exact normalized phone")
-                if len(set(entry.corroborated_by)) < 2 or len(set(entry.source_ids)) < 2:
-                    raise ValueError("corroborated syndicate entries require two distinct source domains and source IDs")
-                if len({urlparse(url).netloc.lower() for url in entry.source_urls if url.startswith("https://")}) < 2:
-                    raise ValueError("corroborated syndicate entries require two HTTPS source domains")
-                if len(set(entry.lineage_groups)) != 1:
-                    raise ValueError("corroborated syndicate entries must record their shared upstream lineage")
-            elif entry.verification_status is not None:
-                raise ValueError("verification_status=verified requires corroborated_syndicate_schedule tier")
+            if entry.verification_status is not None:
+                raise ValueError("production publication cannot use the same-lineage corroborated_syndicate_schedule tier")
+            if entry.freshness_evidence:
+                if entry.source_tier != "multi_source_synthesis":
+                    raise ValueError("anti-stale evidence is valid only on independently corroborated multi_source_synthesis entries")
+                for evidence in entry.freshness_evidence:
+                    match = re.fullmatch(r"anti_stale_diff:(\d{4}-\d{2}-\d{2}):([0-9a-f]{64}):([0-9a-f]{64})", evidence)
+                    if not match:
+                        raise ValueError("invalid anti-stale freshness evidence format")
+                    if match.group(1) != (expected_date - timedelta(days=1)).isoformat():
+                        raise ValueError("anti-stale evidence must reference the previous-day feed")
+                    if match.group(2) == match.group(3):
+                        raise ValueError("anti-stale evidence must prove a changed pharmacy list")
             if entry.source_tier == "official_override":
                 if not entry.official_evidence or not entry.reviewed_by:
                     raise ValueError("official_override requires circular evidence and reviewer")

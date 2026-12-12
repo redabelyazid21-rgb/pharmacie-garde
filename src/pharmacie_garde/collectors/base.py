@@ -7,7 +7,7 @@ import re
 import time
 import unicodedata
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, time as wall_time, timedelta
 from zoneinfo import ZoneInfo
 from urllib.parse import urlparse
@@ -42,6 +42,7 @@ class SourceConfig:
     lineage_group: str | None = None
     source_name: str | None = None
     verification_role: str | None = None
+    allow_undated_if_changed: bool = False
 
 
 class BaseCollector(ABC):
@@ -49,8 +50,12 @@ class BaseCollector(ABC):
     timeout = (5, 15)
     retries = 2
 
-    def __init__(self, sources: list[SourceConfig], session: requests.Session | None = None):
+    def __init__(self, sources: list[SourceConfig], session: requests.Session | None = None,
+                 previous_feed_date: date | None = None,
+                 previous_pharmacy_names: set[str] | None = None):
         self.sources = sources
+        self.previous_feed_date = previous_feed_date
+        self.previous_pharmacy_names = set(previous_pharmacy_names or ())
         self.session = session or requests.Session()
         self._robots_cache: dict[str, bool] = {}
         self.session.headers.update({
@@ -120,7 +125,11 @@ class BaseCollector(ABC):
             if not source.enabled:
                 continue
             try:
-                records.extend(parse_schedule_html(self.fetch(source), source, today))
+                records.extend(parse_schedule_html(
+                    self.fetch(source), source, today,
+                    previous_feed_date=self.previous_feed_date,
+                    previous_pharmacy_names=self.previous_pharmacy_names,
+                ))
             except Exception as exc:
                 # One unavailable or malformed site does not abort the whole cycle.
                 LOG.warning("collector source failed (%s): %s", source.source_id, exc)
@@ -254,14 +263,23 @@ def _candidate_cards(soup: BeautifulSoup):
     return list(dict.fromkeys(result))
 
 
-def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[CollectedRecord]:
+def parse_schedule_html(html: str, source: SourceConfig, today: date,
+                       previous_feed_date: date | None = None,
+                       previous_pharmacy_names: set[str] | None = None) -> list[CollectedRecord]:
     soup = BeautifulSoup(html, "html.parser")
     page_text = soup.get_text(" ", strip=True)
     dated = parse_schedule_date(page_text[:12000])
-    if dated != today:
+    undated = dated is None
+    if dated is not None and dated != today:
         raise ValueError(
             f"stale or undated source: page date={dated!s}; expected Morocco date={today.isoformat()}"
         )
+    baseline_names = {normalize_name(name) for name in (previous_pharmacy_names or set()) if name}
+    if undated:
+        if not source.allow_undated_if_changed:
+            raise ValueError("stale or undated source: page date=None; source is not opted in to anti-stale checks")
+        if previous_feed_date != today - timedelta(days=1) or not baseline_names:
+            raise ValueError("undated source rejected: a verified previous-day Tanger baseline is unavailable")
 
     # Pharmacie En Permanence exposes a current, source-owned coverage summary.
     # The 2026-12-10 page advertises six "24h/24" entries but explicitly reports
@@ -277,11 +295,10 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
         )
         if coverage:
             displayed_total, twenty_four_count, day_count, night_count = map(int, coverage.groups())
-            if day_count == 0:
+            if twenty_four_count == 0 and day_count == 0 and night_count == 0:
                 raise ValueError(
-                    "current source coverage explicitly reports zero classified day guards "
-                    f"(displayed_total={displayed_total}, 24h/24={twenty_four_count}, "
-                    f"Jour=0, Nuit={night_count}); the listed cards have no verified day classification"
+                    "current source coverage explicitly reports zero classified day guards and no other classified duty type "
+                    f"(displayed_total={displayed_total}, 24h/24=0, Jour=0, Nuit=0)"
                 )
 
     collected_at = datetime.now(TZ).isoformat()
@@ -441,5 +458,13 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date) -> list[Co
                 break
 
     if not output:
-        raise ValueError("dated page contained no parseable duty cards or schedule rows")
+        raise ValueError("page contained no parseable duty cards or schedule rows")
+    if undated:
+        current_names = {normalize_name(item.pharmacy_name) for item in output}
+        if not current_names or current_names == baseline_names:
+            raise ValueError("undated source rejected: extracted pharmacy list is unchanged from yesterday")
+        baseline_hash = hashlib.sha256("\n".join(sorted(baseline_names)).encode("utf-8")).hexdigest()
+        current_hash = hashlib.sha256("\n".join(sorted(current_names)).encode("utf-8")).hexdigest()
+        freshness_basis = f"anti_stale_diff:{previous_feed_date.isoformat()}:{baseline_hash}:{current_hash}"
+        output = [replace(item, freshness_basis=freshness_basis) for item in output]
     return output

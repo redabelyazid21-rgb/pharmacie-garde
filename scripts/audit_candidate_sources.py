@@ -1,12 +1,10 @@
-
-
-
 from __future__ import annotations
 
 import json
 import re
 import sys
-from datetime import datetime
+import subprocess
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
@@ -18,6 +16,26 @@ from bs4 import BeautifulSoup
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from pharmacie_garde.collectors.base import SourceConfig, parse_schedule_html
 from pharmacie_garde.normalize import normalize_name, normalize_phone
+from pharmacie_garde.validator import validate_manifest
+
+_CONFIG_PATH = Path(__file__).resolve().parents[1] / "config" / "sources.json"
+_CONFIG_VALUE = json.loads(_CONFIG_PATH.read_text(encoding="utf-8"))
+_CONFIGURED_SOURCES = {
+    item["source_id"]: SourceConfig(
+        source_id=item["source_id"],
+        domain=item["domain"],
+        city_slug=item["city_slug"],
+        collector=item["collector"],
+        url=item["url"],
+        enabled=bool(item.get("enabled", False)),
+        extraction_mode=item.get("extraction_mode", "factual_synthesis"),
+        lineage_group=item.get("lineage_group"),
+        source_name=item.get("source_name", item["domain"]),
+        verification_role=item.get("verification_role"),
+        allow_undated_if_changed=bool(item.get("allow_undated_if_changed", False)),
+    )
+    for item in _CONFIG_VALUE.get("sources", [])
+}
 
 USER_AGENT = (
     "pharmacie-garde-source-audit/1.0 "
@@ -60,7 +78,7 @@ def robots_allow(session: requests.Session, url: str) -> tuple[bool, str]:
     except requests.RequestException as exc:
         return False, f"robots_unavailable_{type(exc).__name__}"
 
-def inspect(source_id: str, city: str, url: str, today_date) -> dict:
+def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed_date: date | None, previous_pharmacy_names: set[str]) -> dict:
     session = requests.Session()
     session.headers.update({
         "User-Agent": USER_AGENT,
@@ -129,29 +147,26 @@ def inspect(source_id: str, city: str, url: str, today_date) -> dict:
         parse_result = "not_run"
         fingerprints = []
         if schedule_signal and headings:
-            parsed_source = SourceConfig(
-                source_id=source_id,
-                domain=urlparse(url).netloc.lower(),
-                city_slug=city,
-                collector="html",
-                url=url,
-                enabled=True,
-                extraction_mode="factual_synthesis",
-                lineage_group={
-                    "pharmap-tanger": "syndicat-pharmaciens-officine-tanger",
-                    "infozone-tanger": "syndicat-pharmaciens-officine-tanger",
-                    "sihamaroc-tanger-night": "sihamaroc.com",
-                    "sihamaroc-assilah-night": "sihamaroc.com",
-                    "aidoctor-tanger": "aidoctor.ma",
-                    "pharmacie-en-permanence-tanger": "pharmacieenpermanence.ma",
-                }.get(source_id, source_id),
-                source_name=urlparse(url).netloc.lower(),
-            )
+            parsed_source = _CONFIGURED_SOURCES.get(source_id)
+            if parsed_source is None:
+                parsed_source = SourceConfig(
+                    source_id=source_id,
+                    domain=urlparse(url).netloc.lower(),
+                    city_slug=city,
+                    collector="html",
+                    url=url,
+                    enabled=True,
+                    extraction_mode="factual_synthesis",
+                    lineage_group=source_id,
+                    source_name=urlparse(url).netloc.lower(),
+                )
             try:
-                parsed = parse_schedule_html(response.text, parsed_source, today_date)
+                parsed = parse_schedule_html(response.text, parsed_source, today_date, previous_feed_date=previous_feed_date, previous_pharmacy_names=previous_pharmacy_names)
                 parsed_records = len(parsed)
                 parse_duty_types = sorted({item.duty_type for item in parsed})
                 parse_result = "parsed"
+                if source_id == "pharmacie-en-permanence-tanger" and page_date is None:
+                    status_label = "http_200_undated_anti_stale_diff_pass"
                 import hashlib
                 fingerprints = []
                 for item in parsed:
@@ -194,18 +209,56 @@ def inspect(source_id: str, city: str, url: str, today_date) -> dict:
 def main() -> int:
     today_date = datetime.now(TIMEZONE).date()
     today = today_date.isoformat()
-    print(f"GitHub Actions source audit — Morocco date {today}")
+    previous_feed_date = None
+    previous_pharmacy_names: set[str] = set()
+    repo_root = Path(__file__).resolve().parents[1]
+    latest_path = repo_root / "feeds" / "tanger-assilah" / "latest.json"
+    manifest_path = latest_path.with_name("manifest.json")
+    try:
+        relative_latest = latest_path.relative_to(repo_root).as_posix()
+        relative_manifest = manifest_path.relative_to(repo_root).as_posix()
+        latest_bytes = subprocess.check_output(
+            ["git", "show", f"HEAD:{relative_latest}"], cwd=repo_root
+        )
+        manifest_bytes = subprocess.check_output(
+            ["git", "show", f"HEAD:{relative_manifest}"], cwd=repo_root
+        )
+        validate_manifest(latest_bytes, json.loads(manifest_bytes.decode("utf-8")))
+        previous_value = json.loads(latest_bytes.decode("utf-8"))
+        candidate_date = date.fromisoformat(previous_value["date"])
+        previous_tanger = previous_value["cities"]["tanger"]
+        manifest_value = json.loads(manifest_bytes.decode("utf-8"))
+        if (
+            candidate_date == today_date - timedelta(days=1)
+            and manifest_value.get("date") == candidate_date.isoformat()
+            and manifest_value.get("status") == "available"
+            and previous_tanger.get("date") == candidate_date.isoformat()
+            and previous_tanger.get("status") == "available"
+        ):
+            previous_feed_date = candidate_date
+            previous_pharmacy_names = {
+                normalize_name(item.get("pharmacy_name", ""))
+                for item in previous_tanger.get("entries", []) if item.get("pharmacy_name")
+            }
+    except Exception as exc:
+        print(f"Yesterday baseline unavailable: {type(exc).__name__}")
+    print(f"GitHub Actions source audit — Morocco date {today}; verified baseline={previous_feed_date}")
     print("No page HTML, full text, names, phone numbers or addresses are persisted.")
     results = []
     for source_id, city, url, lineage_note in CANDIDATES:
-        result = inspect(source_id, city, url, today_date)
+        result = inspect(source_id, city, url, today_date, previous_feed_date, previous_pharmacy_names)
         row = {"source_id": source_id, "city": city, "lineage_note": lineage_note, **result}
         results.append(row)
         print(json.dumps({key: value for key, value in row.items() if key != "fingerprints"}, ensure_ascii=True, sort_keys=True))
     by_id = {item["source_id"]: item for item in results}
     pairs = (
         ("tanger-duty-relay", "pharmap-tanger"),
+        ("pharmacie-en-permanence-tanger", "tanger-duty-relay"),
+        ("pharmacie-en-permanence-tanger", "sihamaroc-tanger-night"),
         ("sihamaroc-tanger-night", "pharmap-tanger"),
+        ("pharmacie-en-permanence-tanger", "sihamaroc-tanger-night"),
+        ("pharmacie-en-permanence-tanger", "aidoctor-tanger"),
+        ("pharmacie-en-permanence-tanger", "pharmap-tanger"),
         ("sihamaroc-tanger-night", "aidoctor-tanger"),
         ("aidoctor-tanger", "pharmap-tanger"),
         ("sihamaroc-assilah-night", "aidoctor-assilah"),
@@ -220,10 +273,15 @@ def main() -> int:
             lvalues = {item[key] for item in left_fps if item.get(key)}
             rvalues = {item[key] for item in right_fps if item.get(key)}
             report[key] = len(lvalues & rvalues)
+        left_lineage = left.get("lineage_group")
+        right_lineage = right.get("lineage_group")
+        independent_lineages = bool(left_lineage and right_lineage and left_lineage != right_lineage)
         print(json.dumps({
             "corroboration_pair": [left_id, right_id],
-            "left_lineage": left.get("lineage_group"),
-            "right_lineage": right.get("lineage_group"),
+            "left_lineage": left_lineage,
+            "right_lineage": right_lineage,
+            "independent_lineages": independent_lineages,
+            "independently_corroborated_strict_windows": report["strict"] if independent_lineages else 0,
             "matching_duty_windows": report,
         }, ensure_ascii=True, sort_keys=True))
     eligible = [
