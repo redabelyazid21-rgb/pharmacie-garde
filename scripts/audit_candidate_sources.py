@@ -1,6 +1,7 @@
 
 
 
+
 from __future__ import annotations
 
 import json
@@ -181,10 +182,30 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                 except (TypeError, ValueError):
                     continue
                 objects = payload if isinstance(payload, list) else [payload]
+                item_samples = []
+                for top in objects:
+                    if not isinstance(top, dict):
+                        continue
+                    for entry in (top.get("itemListElement") or [])[:20]:
+                        if not isinstance(entry, dict):
+                            continue
+                        item = entry.get("item") if isinstance(entry.get("item"), dict) else entry
+                        if not isinstance(item, dict):
+                            continue
+                        item_samples.append({
+                            "outer_keys": sorted(entry.keys())[:20],
+                            "item_keys": sorted(item.keys())[:30],
+                            "name_type": type(item.get("name")).__name__,
+                            "url_present": bool(item.get("url")),
+                            "telephone_present": bool(item.get("telephone")),
+                            "address_present": bool(item.get("address")),
+                            "description_length": len(str(item.get("description") or "")),
+                        })
                 json_ld_signatures.append({
                     "top_level_types": [str(item.get("@type")) for item in objects if isinstance(item, dict)][:5],
                     "graph_count": sum(len(item.get("@graph", [])) for item in objects if isinstance(item, dict)),
                     "item_list_count": sum(len(item.get("itemListElement", [])) for item in objects if isinstance(item, dict)),
+                    "item_samples": item_samples[:8],
                 })
             dom_structure = {
                 "element_counts": {tag: len(soup.find_all(tag)) for tag in ("article", "h1", "h2", "h3", "h4", "table", "tr", "li")},
