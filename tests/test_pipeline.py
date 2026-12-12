@@ -693,12 +693,17 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
         )
         tanger_sources = [item for item in value["sources"] if item["city_slug"] == "tanger" and item["collector"] == "html"]
         self.assertEqual(value["cities"]["tanger"]["min_entries"], 3)
+        pharmacies_docteurs = next(item for item in tanger_sources if item["source_id"] == "pharmacies-docteurs-tanger")
+        self.assertTrue(pharmacies_docteurs["enabled"])
+        self.assertIn("pharmacy-city-period", pharmacies_docteurs["notes"])
+        self.assertFalse(next(item for item in value["sources"] if item["source_id"] == "sihamaroc-assilah-night")["enabled"])
         pep = next(item for item in tanger_sources if item["source_id"] == "pharmacie-en-permanence-tanger")
         self.assertTrue(pep["allow_undated_if_changed"])
-        self.assertTrue(any(item["source_id"] == "sihamaroc-tanger-night" and item["enabled"] for item in tanger_sources))
+        self.assertFalse(next(item for item in tanger_sources if item["source_id"] == "sihamaroc-tanger-night")["enabled"])
         annuaire = next(item for item in tanger_sources if item["source_id"] == "annuaire-gratuit-tanger-day")
-        self.assertTrue(annuaire["enabled"])
+        self.assertFalse(annuaire["enabled"])
         self.assertIsNone(annuaire["lineage_group"])
+        self.assertIn("permission", annuaire["notes"])
         self.assertTrue(tanger_sources)
         active_tanger_sources = [item for item in tanger_sources if item["enabled"]]
         self.assertTrue(active_tanger_sources)
@@ -707,6 +712,7 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
         self.assertFalse(by_id["garde24-tanger"]["enabled"])
         self.assertFalse(by_id["telecontact-tanger-duty"]["enabled"])
         excluded = {item["source_id"]: item["reason"] for item in value["policy"]["excluded_automated_sources"]}
+        self.assertIn("annuaire-gratuit-tanger-day", excluded)
         self.assertIn("prohibit", excluded["garde24-tanger"])
         self.assertIn("prohibit", excluded["telecontact-tanger-duty"])
         self.assertTrue(all(item["republish_allowed"] is False for item in tanger_sources))
@@ -741,13 +747,16 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
         self.assertEqual(primary.verification_role, "primary_extraction")
         self.assertEqual(corroborator.verification_role, "verification_corroborator")
         self.assertEqual(primary.lineage_group, corroborator.lineage_group)
+        pharmacies_docteurs = next(item for item in loaded if item.source_id == "pharmacies-docteurs-tanger")
+        self.assertTrue(pharmacies_docteurs.enabled)
+        self.assertEqual(pharmacies_docteurs.lineage_group, "pharmacies-docteurs.ma")
         aidoctor = next(item for item in loaded if item.source_id == "aidoctor-tanger")
         self.assertEqual(aidoctor.lineage_group, "aidoctor.ma")
         self.assertNotEqual(aidoctor.lineage_group, primary.lineage_group)
         pep = next(item for item in loaded if item.source_id == "pharmacie-en-permanence-tanger")
         self.assertTrue(pep.allow_undated_if_changed)
         annuaire = next(item for item in loaded if item.source_id == "annuaire-gratuit-tanger-day")
-        self.assertTrue(annuaire.enabled)
+        self.assertFalse(annuaire.enabled)
         self.assertIsNone(annuaire.lineage_group)
 
     def test_arabic_named_month_and_arabic_indic_digits_are_recognized(self):
@@ -777,6 +786,71 @@ class ExtendedCollectorTests(unittest.TestCase):
         self.assertEqual({item.duty_type for item in records}, {"day", "night"})
         self.assertEqual(len(records), 2)
         self.assertEqual(records[0].source_name, "pharmap.ma")
+
+    def test_pharmacies_docteurs_uses_roster_start_date_not_next_day_or_update_stamp(self):
+        tomorrow = TODAY + timedelta(days=1)
+        first_label = f"{FR_WEEKDAYS[TODAY.weekday()]} {TODAY.day} {FR_MONTHS[TODAY.month - 1]}"
+        second_label = _date_label(tomorrow)
+        cards = []
+        for index in range(1, 4):
+            cards.append(
+                f"""
+                <li class="pharmacy-card">
+                  <h4>Pharmacie Test Roster {index}</h4>
+                  <p>24h Ouverte actuellement</p>
+                  <p>24h/24</p>
+                  <p>Téléphone: +2125391234{index:02d}</p>
+                </li>
+                """
+            )
+        html = f"""<html><body>
+          <h1>Pharmacie de garde à Tanger</h1>
+          <p class="pharmacy-city-period">
+            <time datetime="{TODAY.isoformat()}">{first_label}</time> –
+            <time datetime="{tomorrow.isoformat()}">{second_label}</time>
+          </p>
+          <span class="pharmacy-city-trust-stamp">
+            Données modifiées le <time datetime="{TODAY.isoformat()}T19:34:21+00:00">12/12/2026 à 19:34</time>
+          </span>
+          <p>Garde en cours : 20h00 → 09h00 demain</p>
+          <ul>{''.join(cards)}</ul>
+        </body></html>"""
+        src = source(
+            "pharmacies-docteurs-tanger",
+            "pharmacies-docteurs.ma",
+            "html",
+            reuse=False,
+            lineage_group="pharmacies-docteurs.ma",
+        )
+
+        records = parse_schedule_html(html, src, TODAY)
+        self.assertEqual(len(records), 3)
+        self.assertEqual({item.duty_type for item in records}, {"24h"})
+        self.assertTrue(all(
+            item.starts_at == datetime.combine(TODAY, time(9, 0), TZ).isoformat()
+            and item.ends_at == datetime.combine(tomorrow, time(9, 0), TZ).isoformat()
+            for item in records
+        ))
+
+        stale_range = html.replace(
+            f'datetime="{TODAY.isoformat()}"',
+            f'datetime="{(TODAY - timedelta(days=1)).isoformat()}"',
+            1,
+        ).replace(
+            f'datetime="{tomorrow.isoformat()}"',
+            f'datetime="{TODAY.isoformat()}"',
+            1,
+        )
+        with self.assertRaisesRegex(ValueError, "stale or undated"):
+            parse_schedule_html(stale_range, src, TODAY)
+
+        malformed_range = html.replace(
+            f'datetime="{tomorrow.isoformat()}"',
+            f'datetime="{(TODAY + timedelta(days=2)).isoformat()}"',
+            1,
+        )
+        with self.assertRaisesRegex(ValueError, "one-day local interval"):
+            parse_schedule_html(malformed_range, src, TODAY)
 
     def test_annuaire_gratuit_tanger_uses_its_twelve_day_cards_and_23h_close(self):
         src = source(

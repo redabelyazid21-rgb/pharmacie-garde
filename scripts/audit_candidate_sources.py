@@ -24,7 +24,7 @@ import requests
 from bs4 import BeautifulSoup
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from pharmacie_garde.collectors.base import SourceConfig, parse_schedule_html
+from pharmacie_garde.collectors.base import SourceConfig, parse_schedule_html, source_schedule_date
 from pharmacie_garde.normalize import normalize_name, normalize_phone
 from pharmacie_garde.validator import validate_manifest
 
@@ -265,14 +265,25 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
             for node in soup.find_all(["h1", "h2", "h3", "h4", "strong"])
             if re.search(r"pharmacie|pharmacy", node.get_text(" ", strip=True), re.I)
         }
-        date_match = re.search(
-            r"(?<!\d)(20\d{2})-(\d{2})-(\d{2})(?!\d)|"
-            r"(?<!\d)(\d{1,2})[/.](\d{1,2})[/.](20\d{2})(?!\d)|"
-            r"(?<!\d)(\d{1,2})\s+([A-Za-zéûôîàùç]{3,12})\.?\s+(20\d{2})(?!\d)",
-            page_text,
-            re.I,
-        )
-        page_date = date_match.group(0) if date_match else None
+        date_rejection = None
+        if source_id == "pharmacies-docteurs-tanger":
+            try:
+                page_date_value = source_schedule_date(
+                    soup, _CONFIGURED_SOURCES[source_id], page_text
+                )
+                page_date = page_date_value.isoformat() if page_date_value else None
+            except ValueError as exc:
+                page_date = None
+                date_rejection = str(exc)[:160]
+        else:
+            date_match = re.search(
+                r"(?<!\d)(20\d{2})-(\d{2})-(\d{2})(?!\d)|"
+                r"(?<!\d)(\d{1,2})[/.](\d{1,2})[/.](20\d{2})(?!\d)|"
+                r"(?<!\d)(\d{1,2})\s+([A-Za-zéûôîàùç]{3,12})\.?\s+(20\d{2})(?!\d)",
+                page_text,
+                re.I,
+            )
+            page_date = date_match.group(0) if date_match else None
         schedule_signal = bool(re.search(
             r"pharmacie.{0,40}(?:de garde|garde)|(?:de garde|garde).{0,40}pharmacie|"
             r"permanence|\b24\s*h\s*/?\s*24\b|\bjour\b|\bnuit\b",
@@ -283,6 +294,8 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
             status_label = "http_200_no_duty_schedule_signal"
         elif not headings:
             status_label = "http_200_schedule_signal_no_pharmacy_headings"
+        elif date_rejection:
+            status_label = "http_200_invalid_duty_period"
         elif page_date is None:
             status_label = "http_200_undated_requires_anti_stale"
         else:
@@ -340,6 +353,7 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
             "final_url": final_url,
             "content_type": content_type,
             "page_date": page_date,
+            "date_rejection": date_rejection,
             "date_signals_from_title_h1_time": date_signals,
             "dom_structure": dom_structure,
             "pharmacy_headings": len(headings),

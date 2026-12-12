@@ -205,6 +205,40 @@ def parse_schedule_date(text: str) -> date | None:
     return None
 
 
+def source_schedule_date(soup: BeautifulSoup, source: SourceConfig, page_text: str) -> date | None:
+    """Resolve the schedule date using source-owned date semantics.
+
+    Pharmacies Docteurs renders a two-day guard interval in
+    ``p.pharmacy-city-period``. The first <time> is the local duty start date;
+    the second is the next-day end date. A separate trust-stamp <time> is an
+    update timestamp and must never be mistaken for the schedule date.
+    """
+    if source.source_id == "pharmacies-docteurs-tanger":
+        period = soup.select_one("p.pharmacy-city-period")
+        if period is None:
+            raise ValueError("invalid duty period: missing .pharmacy-city-period")
+        times = period.find_all("time")
+        if len(times) != 2:
+            raise ValueError("invalid duty period: expected exactly two date <time> elements")
+        period_dates: list[date] = []
+        for node in times:
+            raw = str(node.get("datetime") or "").strip()
+            if not raw:
+                raise ValueError("invalid duty period: date <time> is missing datetime")
+            try:
+                period_dates.append(date.fromisoformat(raw[:10]))
+            except ValueError as exc:
+                raise ValueError("invalid duty period: date <time> has an invalid datetime") from exc
+        start_date, end_date = period_dates
+        if end_date != start_date + timedelta(days=1):
+            raise ValueError(
+                "invalid duty period: expected a one-day local interval "
+                f"(start={start_date.isoformat()}, end={end_date.isoformat()})"
+            )
+        return start_date
+    return parse_schedule_date(page_text[:12000])
+
+
 def _duty_type(text: str) -> str | None:
     value = (text or "").casefold()
     value = re.sub(r"mise\s+[aà]\s*jour|mise\s+jour|aujourd'hui", " ", value)
@@ -273,7 +307,7 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date,
                        previous_pharmacy_names: set[str] | None = None) -> list[CollectedRecord]:
     soup = BeautifulSoup(html, "html.parser")
     page_text = soup.get_text(" ", strip=True)
-    dated = parse_schedule_date(page_text[:12000])
+    dated = source_schedule_date(soup, source, page_text)
     undated = dated is None
     if dated is not None and dated != today:
         raise ValueError(

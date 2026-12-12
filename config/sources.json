@@ -50,14 +50,14 @@
       "city_slug": "tanger",
       "collector": "html",
       "url": "https://pharmacies-docteurs.ma/pharmacie-de-garde-tanger/",
-      "enabled": false,
+      "enabled": true,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "pharmacies-docteurs.ma",
       "lineage_group": "pharmacies-docteurs.ma",
       "republish_allowed": false,
       "permission_evidence_url": null,
-      "notes": "Disabled pending a runner-level resolution of the explicit 11–12 December 2026 duty-period header versus a later 13 December timestamp elsewhere on the page. Do not enable until the exact schedule date is unambiguous."
+      "notes": "Enabled after resolving the page date from the source-owned p.pharmacy-city-period range. The first <time datetime> is the Morocco-local duty start date and the second must be exactly the following day; the separate pharmacy-city-trust-stamp update timestamp is ignored. Every extracted row still requires strict identity, phone, duty-type, date and window corroboration from a different lineage before publication."
     },
     {
       "source_id": "aidoctor-tanger",
@@ -79,14 +79,14 @@
       "city_slug": "tanger",
       "collector": "html",
       "url": "https://www.annuaire-gratuit.ma/pharmacie-garde-tanger/garde-jour.html",
-      "enabled": true,
+      "enabled": false,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "www.annuaire-gratuit.ma",
       "lineage_group": null,
       "republish_allowed": false,
       "permission_evidence_url": null,
-      "notes": "GitHub Actions 2026-12-12: HTTPS HTTP 200, robots allowed, dated current-day list. Dedicated parser extracts 12 day cards with the published 09:00-23:00 window and ignores the page-level zero-24h KPI. Enabled for collection only; lineage remains unknown/null and therefore contributes zero independent votes until ownership/upstream lineage and an exact independent corroborator are established."
+      "notes": "Disabled from automated collection/publication. The 2026-12-12 page returned 12 day cards with a 09:00-23:00 window, but no verifiable upstream roster lineage or independent identity overlap with AIDoctor was established. The site-linked terms page includes a clause prohibiting reproduction of the site and redistribution/disclosure of information obtained from it. Keep lineage null and do not re-enable without documented source provenance and explicit permission covering the intended factual feed use."
     },
     {
       "source_id": "sahha-tanger-duty",
@@ -228,7 +228,7 @@
       "city_slug": "tanger",
       "collector": "html",
       "url": "https://sihamaroc.com/pharmacies/tanger/nuit",
-      "enabled": true,
+      "enabled": false,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "sihamaroc.com",
@@ -236,7 +236,7 @@
       "republish_allowed": false,
       "permission_evidence_url": null,
       "verification_role": null,
-      "notes": "GitHub Actions 2026-12-12 audit: HTTPS HTTP 200, robots allowed, current date 12 Dec 2026; parser yields 1 night record. Publish only when independently corroborated."
+      "notes": "Disabled from the production collection path after GitHub Actions returned HTTP 429 on 2026-12-12 for the Tanger endpoint despite robots.txt allowing the URL. The URL may remain in the observational Source Audit, which never authorizes publication. Re-enable only after permitted HTTP 200 access and current schedule data are independently verified."
     },
     {
       "source_id": "sihamaroc-assilah-night",
@@ -244,7 +244,7 @@
       "city_slug": "assilah",
       "collector": "html",
       "url": "https://sihamaroc.com/pharmacies/asilah/nuit",
-      "enabled": true,
+      "enabled": false,
       "extraction_mode": "factual_synthesis",
       "pdf_urls": [],
       "source_name": "sihamaroc.com",
@@ -252,7 +252,7 @@
       "republish_allowed": false,
       "permission_evidence_url": null,
       "verification_role": null,
-      "notes": "GitHub Actions 2026-12-12 audit: HTTPS HTTP 200, robots allowed, current date 12 Dec 2026; parser yields 1 night record. Assilah remains unavailable until a second independent source corroborates it."
+      "notes": "Disabled from the production collection path after GitHub Actions returned HTTP 429 on 2026-12-12 for the Assilah endpoint despite robots.txt allowing the URL. The URL may remain in the observational Source Audit, which never authorizes publication. Re-enable only after permitted HTTP 200 access and current schedule data are independently verified."
     }
   ],
   "policy": {
@@ -301,6 +301,10 @@
       {
         "source_id": "telecontact-tanger-duty",
         "reason": "Published terms restrict access to manual use and prohibit robots."
+      },
+      {
+        "source_id": "annuaire-gratuit-tanger-day",
+        "reason": "Site-linked terms prohibit reproducing the site or redistributing information obtained from it; disabled pending explicit permission and verifiable upstream roster provenance."
       }
     ],
     "primary_extraction_verification": {
