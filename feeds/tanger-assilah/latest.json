@@ -25,7 +25,7 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-12T21:00:00+01:00",
+          "ends_at": "2026-12-12T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
@@ -39,8 +39,8 @@
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "009aaab2a8a31475d31104c1c7def0e6a115fe50656cc0e41cba6b22a4521574",
-            "0f3dadfbcbf7917ab8730bdc7ca05c879034b26d13d464d36df6f78f837564b9"
+            "1baadb09906e58a658cb444bd47aa663e0cd359b07a35f04dd987a3a551ec2a1",
+            "6e9a6ec7c7eae3db2894969bf3aab7409c174b99449ef67916ac8fe581cbacdc"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -51,8 +51,8 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-12T09:00:00+01:00",
-          "verified_at": "2026-12-12T20:32:57.722086+00:00"
+          "starts_at": "2026-12-12T09:00:00+00:00",
+          "verified_at": "2026-12-12T20:33:58.397607+00:00"
         },
         {
           "address": null,
@@ -64,7 +64,7 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-12T21:00:00+01:00",
+          "ends_at": "2026-12-12T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
@@ -78,8 +78,8 @@
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "2b6b77b956aa1977108090244da555208cf3ed2389803516ce7e1fc5866c0299",
-            "c116e925994ff82457ea3aaeea45a5f91e1782b492fc618cfc63a579903e53a5"
+            "0d9209190afda24d9bcbb1ef1145f66822c38f50a10c1ac5c909eb6bb753f092",
+            "4e99b650370fb008d58d844b038722a622c1eef16774d642b9de3e5f90bce038"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -90,8 +90,8 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-12T09:00:00+01:00",
-          "verified_at": "2026-12-12T20:32:57.722086+00:00"
+          "starts_at": "2026-12-12T09:00:00+00:00",
+          "verified_at": "2026-12-12T20:33:58.397607+00:00"
         },
         {
           "address": null,
@@ -103,7 +103,7 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-12T21:00:00+01:00",
+          "ends_at": "2026-12-12T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
@@ -117,8 +117,8 @@
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "73b6ddfbb79b587966a3be2f3bde3c5e8596fe64334d7a01fdd397dfb8a2d21a",
-            "8cb9d5acd2649bf3957c12dfb26b628e39775988bb24c0ecf7226f67883b7418"
+            "04072ec491fdf08e3fb74e4cf6d8d74ef41bbe1c806eb4f5cbe4edafddd8cef4",
+            "f7b789df26e4b5fbdb346eb479f66194ae70a24237ea98e1b801a1991548ed65"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -129,8 +129,8 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-12T09:00:00+01:00",
-          "verified_at": "2026-12-12T20:32:57.722086+00:00"
+          "starts_at": "2026-12-12T09:00:00+00:00",
+          "verified_at": "2026-12-12T20:33:58.397607+00:00"
         },
         {
           "address": null,
@@ -142,7 +142,7 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-12T21:00:00+01:00",
+          "ends_at": "2026-12-12T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
@@ -156,8 +156,8 @@
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "4e03312adc4fcd115a877e855583b672ee8c272748205a350c01f11651961885",
-            "af5499c73589e0e0519e98e38b3fdeada81d3525078819458acdaee6056c7529"
+            "8703d3828418e1e2f6abf239b76d7e419f9dd0584a1c85950be5932c6cae1ba2",
+            "ff350fde10d5d8cb42513332f969576a1e2ff466753f3f81d9090505efa0d6a5"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -168,8 +168,8 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-12T09:00:00+01:00",
-          "verified_at": "2026-12-12T20:32:57.722086+00:00"
+          "starts_at": "2026-12-12T09:00:00+00:00",
+          "verified_at": "2026-12-12T20:33:58.397607+00:00"
         },
         {
           "address": null,
@@ -181,7 +181,7 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-12T21:00:00+01:00",
+          "ends_at": "2026-12-12T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
@@ -195,8 +195,8 @@
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "1284dd55f0989bed2f5eea9aa19230f41b48440293ae35c4888475196dccab38",
-            "9d40b683cb5c9c0daf82de9e91dc95d589f3c472f923d975150f3f29c82c0146"
+            "36aafd37cd208957ee4d68a45daabcdf62df612f67ffd2a144b27571bab287b3",
+            "b27f34acd7b6ec27f15874def4acf5b7853434b58d02ebc4572c439412e744ed"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -207,8 +207,8 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-12T09:00:00+01:00",
-          "verified_at": "2026-12-12T20:32:57.722086+00:00"
+          "starts_at": "2026-12-12T09:00:00+00:00",
+          "verified_at": "2026-12-12T20:33:58.397607+00:00"
         },
         {
           "address": null,
@@ -220,7 +220,7 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-12T21:00:00+01:00",
+          "ends_at": "2026-12-12T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
@@ -234,8 +234,8 @@
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "1e5d4bd28494fb2ed4c80a0ed5a20bfb0714cd9208719ae516d901c64101cef8",
-            "414518c85c278b07c7d171377a50caf452bad5a978d41f492cd9bf44264cad91"
+            "98ad7cc985ba2a819ebba813347f7d7ff78800413485239d6e0354cc02e3db2b",
+            "feb4ef4df1cb49fc6f46afc3599ab8937497202070d1d197580a9d1bc69805dd"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -246,8 +246,8 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-12T09:00:00+01:00",
-          "verified_at": "2026-12-12T20:32:57.722086+00:00"
+          "starts_at": "2026-12-12T09:00:00+00:00",
+          "verified_at": "2026-12-12T20:33:58.397607+00:00"
         },
         {
           "address": null,
@@ -259,7 +259,7 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-12T21:00:00+01:00",
+          "ends_at": "2026-12-12T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
@@ -273,8 +273,8 @@
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "183cbed2f1b2737af7a75cb5bda71b049425b22d4cbe06535e589da65ccb0bdd",
-            "d9ba5c6938ac1b12985fcd3129c001a7f5ab0b1545c14685b7e86ae58a057926"
+            "77d89b442e51862a1debf60c4f32dfb54f3f162c6062799a843d5e7a2e856b7b",
+            "8f7eec280fbafd45a24fe7e778d49a863d566fa0c7421b83325aea70a4d82bbf"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -285,8 +285,8 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-12T09:00:00+01:00",
-          "verified_at": "2026-12-12T20:32:57.722086+00:00"
+          "starts_at": "2026-12-12T09:00:00+00:00",
+          "verified_at": "2026-12-12T20:33:58.397607+00:00"
         },
         {
           "address": null,
@@ -300,7 +300,7 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-12T21:00:00+01:00",
+          "ends_at": "2026-12-12T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
@@ -314,8 +314,8 @@
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "3ae6546c62db030ce9543e01380d1981a860d4b56d4436f12964154d1b2537d5",
-            "3ec04cb45f803d46a57c4f6f6c6668a1ddc44a0dec7bb419e0280f8085e2148c"
+            "0c9f7336027db06da1eab274b03a3a0c17bc9afee69e40648f2bff05471855dc",
+            "a440d72da11e9fad44a31ca232efe81a8ced0982746c1ad4300139fedbf3f0b7"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -326,21 +326,21 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-12T09:00:00+01:00",
-          "verified_at": "2026-12-12T20:32:57.722086+00:00"
+          "starts_at": "2026-12-12T09:00:00+00:00",
+          "verified_at": "2026-12-12T20:33:58.397607+00:00"
         }
       ],
       "source_tier": "multi_source_synthesis",
       "status": "available",
       "unavailable_reason": null,
-      "verified_at": "2026-12-12T20:32:57.722086+00:00"
+      "verified_at": "2026-12-12T20:33:58.397607+00:00"
     }
   },
   "date": "2026-12-12",
-  "generated_at": "2026-12-12T21:32:52.999203+01:00",
+  "generated_at": "2026-12-12T20:33:54.224449+00:00",
   "schema_version": "1.0.0",
   "service_notice": "Coverage note: no current 24h entries met the current verification threshold, and no continuous-weekend entries were verified. Their absence from this feed is not evidence that no 24h pharmacy exists. Call the pharmacy before travelling, especially at night. A duty listing is not real-time confirmation of opening or medicine stock.",
   "source_tier": "multi_source_synthesis",
   "timezone": "Africa/Casablanca",
-  "verified_at": "2026-12-12T20:32:57.722086+00:00"
+  "verified_at": "2026-12-12T20:33:58.397607+00:00"
 }
