@@ -6,6 +6,7 @@
 
 
 
+
 from __future__ import annotations
 
 import json
@@ -63,6 +64,10 @@ CANDIDATES = (
     ("sahha-tanger", "tanger", "https://sahha.ma/pharmacie-de-garde/tanger/", "independent-candidate-http-403-prior"),
     ("annuaire-gratuit-tanger-day", "tanger", "https://www.annuaire-gratuit.ma/pharmacie-garde-tanger/garde-jour.html", "unknown-lineage-current-day-list"),
     ("sosdoc-tanger-duty", "tanger", "https://sosdoc.ma/ar/pharmacies-de-garde/tangier", "unknown-lineage-current-day-list"),
+    ("sosdoc-tanger-fr", "tanger", "https://sosdoc.ma/fr/pharmacies-de-garde/tangier", "unknown-lineage-current-day-list-french-route"),
+    ("medicament-maroc-tanger", "tanger", "https://medicament-maroc.com/pharmacies-de-garde/tanger", "candidate-current-day-directory-list"),
+    ("pharmaciedetanger-tanger", "tanger", "https://www.pharmaciedetanger.com/", "candidate-independent-duty-preview"),
+    ("saidalia-tanger", "tanger", "https://saidalia.ma/en/garde/tanger/", "candidate-cross-checked-aggregator"),
     ("med-ma-tanger-night", "tanger", "https://www.med.ma/pharmacie/garde-24-24/tanger", "directory-candidate-not-yet-verified-as-duty-feed"),
     ("med-ma-tanger-day", "tanger", "https://www.med.ma/pharmacie/garde-jour/tanger", "directory-candidate-not-yet-verified-as-duty-feed"),
     ("lespagesmaghreb-home", "tanger", "https://www.lespagesmaghreb.com/", "home-page-only-unverified"),
@@ -413,6 +418,10 @@ def main() -> int:
         ("aidoctor-tanger", "pharmap-tanger"),
         ("sihamaroc-assilah-night", "aidoctor-assilah"),
         ("annuaire-gratuit-tanger-day", "sosdoc-tanger-duty"),
+        ("annuaire-gratuit-tanger-day", "sosdoc-tanger-fr"),
+        ("annuaire-gratuit-tanger-day", "medicament-maroc-tanger"),
+        ("annuaire-gratuit-tanger-day", "pharmaciedetanger-tanger"),
+        ("annuaire-gratuit-tanger-day", "saidalia-tanger"),
         ("annuaire-gratuit-tanger-day", "sihamaroc-tanger-night"),
         ("annuaire-gratuit-tanger-day", "pharmacies-docteurs-tanger"),
         ("annuaire-gratuit-assilah", "sihamaroc-assilah-night"),
