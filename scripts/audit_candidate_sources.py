@@ -1,3 +1,4 @@
+
 from __future__ import annotations
 
 import json
@@ -114,6 +115,17 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
                     "parsed_records": 0, "parse_duty_types": [], "parse_result": "not_run"}
         soup = BeautifulSoup(response.text, "html.parser")
         page_text = re.sub(r"\s+", " ", soup.get_text(" ", strip=True))
+        date_signals = []
+        date_token_pattern = re.compile(
+            r"(?<!\d)(?:20\d{2}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}[/.]20\d{2}|\d{1,2}\s+[A-Za-zéûôîàùç]{3,12}\.?\s+20\d{2})(?!\d)",
+            re.I,
+        )
+        for node in [soup.title, *soup.find_all("h1"), *soup.find_all("time")]:
+            if node is None:
+                continue
+            value = re.sub(r"\s+", " ", node.get_text(" ", strip=True))
+            if value and date_token_pattern.search(value):
+                date_signals.append({"tag": node.name, "date_tokens": date_token_pattern.findall(value)[:4]})
         headings = {
             re.sub(r"\s+", " ", node.get_text(" ", strip=True)).casefold()
             for node in soup.find_all(["h1", "h2", "h3", "h4", "strong"])
@@ -189,6 +201,7 @@ def inspect(source_id: str, city: str, url: str, today_date: date, previous_feed
             "final_url": final_url,
             "content_type": content_type,
             "page_date": page_date,
+            "date_signals_from_title_h1_time": date_signals,
             "pharmacy_headings": len(headings),
             "schedule_signal": schedule_signal,
             "candidate_status": status_label,
@@ -259,6 +272,10 @@ def main() -> int:
         ("pharmacie-en-permanence-tanger", "sihamaroc-tanger-night"),
         ("pharmacie-en-permanence-tanger", "aidoctor-tanger"),
         ("pharmacie-en-permanence-tanger", "pharmap-tanger"),
+        ("pharmacies-docteurs-tanger", "sihamaroc-tanger-night"),
+        ("pharmacies-docteurs-tanger", "aidoctor-tanger"),
+        ("pharmacies-docteurs-tanger", "tanger-duty-relay"),
+        ("pharmacies-docteurs-tanger", "pharmap-tanger"),
         ("sihamaroc-tanger-night", "aidoctor-tanger"),
         ("aidoctor-tanger", "pharmap-tanger"),
         ("sihamaroc-assilah-night", "aidoctor-assilah"),

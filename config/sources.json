@@ -45,6 +45,21 @@
       "verification_role": "verification_corroborator"
     },
     {
+      "source_id": "pharmacies-docteurs-tanger",
+      "domain": "pharmacies-docteurs.ma",
+      "city_slug": "tanger",
+      "collector": "html",
+      "url": "https://pharmacies-docteurs.ma/pharmacie-de-garde-tanger/",
+      "enabled": false,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "pharmacies-docteurs.ma",
+      "lineage_group": "pharmacies-docteurs.ma",
+      "republish_allowed": false,
+      "permission_evidence_url": null,
+      "notes": "Disabled pending a runner-level resolution of the explicit 11–12 December 2026 duty-period header versus a later 13 December timestamp elsewhere on the page. Do not enable until the exact schedule date is unambiguous."
+    },
+    {
       "source_id": "aidoctor-tanger",
       "domain": "aidoctor.ma",
       "city_slug": "tanger",
