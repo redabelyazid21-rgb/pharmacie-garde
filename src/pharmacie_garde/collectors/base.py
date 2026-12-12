@@ -1,5 +1,8 @@
 
 
+
+
+
 from __future__ import annotations
 
 import hashlib
@@ -251,7 +254,7 @@ def _time_range(page_text: str, duty_type: str, local_date: date) -> tuple[str, 
 
 
 def _candidate_cards(soup: BeautifulSoup):
-    selectors = "article, li.pharmacy-item, .pharmacy-card, .pharmacie-card, .pharmacy-item, .pharmacie-item, .garde-card, .duty-card, [data-pharmacy]"
+    selectors = "article, li.pharmacy-item, li.ag_pharmacy_card, .pharmacy-card, .pharmacie-card, .pharmacy-item, .pharmacie-item, .garde-card, .duty-card, [data-pharmacy]"
     cards = soup.select(selectors)
     if cards:
         return [card for card in cards if not card.select_one(selectors)]
@@ -319,8 +322,30 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date,
         duty = _duty_type(text)
         if duty not in ("day", "night", "24h", "weekend"):
             return
+        if source.source_id == "annuaire-gratuit-tanger-day" and duty == "24h":
+            # The source's current Garde Jour page explicitly reports zero
+            # 24h/24 entries. Never let a page-level KPI leak into one card.
+            if re.search(r"\b0\s*(?:ouvertes?\s*)?24\s*h\s*/?\s*24\b", page_text, re.I):
+                return
         try:
-            start, end = _time_range(page_text, duty, today)
+            if source.source_id == "annuaire-gratuit-tanger-day" and duty == "day":
+                closing = re.search(
+                    r"jusqu(?:['’]\s*)?[aà]\s*(\d{1,2})(?:\s*h\s*(\d{2})?)?",
+                    text,
+                    re.I,
+                )
+                if closing:
+                    close_hour = int(closing.group(1))
+                    close_minute = int(closing.group(2) or 0)
+                    if 0 <= close_hour <= 23 and 0 <= close_minute <= 59:
+                        start = datetime.combine(today, wall_time(9, 0), TZ).isoformat()
+                        end = datetime.combine(today, wall_time(close_hour, close_minute), TZ).isoformat()
+                    else:
+                        start, end = _time_range(page_text, duty, today)
+                else:
+                    start, end = _time_range(page_text, duty, today)
+            else:
+                start, end = _time_range(page_text, duty, today)
             key = normalize_name(clean_name)
         except (ValueError, TypeError):
             return

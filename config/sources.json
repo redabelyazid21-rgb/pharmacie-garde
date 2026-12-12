@@ -74,6 +74,21 @@
       "permission_evidence_url": null
     },
     {
+      "source_id": "annuaire-gratuit-tanger-day",
+      "domain": "www.annuaire-gratuit.ma",
+      "city_slug": "tanger",
+      "collector": "html",
+      "url": "https://www.annuaire-gratuit.ma/pharmacie-garde-tanger/garde-jour.html",
+      "enabled": true,
+      "extraction_mode": "factual_synthesis",
+      "pdf_urls": [],
+      "source_name": "www.annuaire-gratuit.ma",
+      "lineage_group": null,
+      "republish_allowed": false,
+      "permission_evidence_url": null,
+      "notes": "GitHub Actions 2026-12-12: HTTPS HTTP 200, robots allowed, dated current-day list. Dedicated parser extracts 12 day cards with the published 09:00-23:00 window and ignores the page-level zero-24h KPI. Enabled for collection only; lineage remains unknown/null and therefore contributes zero independent votes until ownership/upstream lineage and an exact independent corroborator are established."
+    },
+    {
       "source_id": "sahha-tanger-duty",
       "domain": "sahha.ma",
       "city_slug": "tanger",

@@ -4,6 +4,9 @@
 
 
 
+
+
+
 from __future__ import annotations
 
 import hashlib
@@ -301,6 +304,22 @@ class FusionTests(unittest.TestCase):
         self.assertEqual(set(fused[0].lineage_groups), {"a.example", "b.example"})
         self.assertTrue(all(not record.republish_allowed for record in records))
         self.assertIsNone(fused[0].address)
+
+    def test_unknown_source_lineage_does_not_count_as_an_independent_vote(self):
+        from dataclasses import replace
+
+        annuaire = parse_fixture(
+            "day_source.html",
+            source("annuaire-gratuit-tanger-day", "www.annuaire-gratuit.ma", "html", reuse=False),
+        )
+        annuaire = [replace(item, lineage_group=None) for item in annuaire]
+        aidoctor = parse_fixture(
+            "day_source.html",
+            source("aidoctor-tanger", "aidoctor.ma", "html", reuse=False, lineage_group="aidoctor.ma"),
+        )
+        self.assertEqual(len(annuaire), 5)
+        self.assertEqual(len(aidoctor), 5)
+        self.assertEqual(fuse_records(annuaire + aidoctor), [])
 
     def test_same_lineage_24h_verification_is_unit_only_and_rejected_by_publisher(self):
         primary = parse_fixture("24h_source.html", source(
@@ -677,6 +696,9 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
         pep = next(item for item in tanger_sources if item["source_id"] == "pharmacie-en-permanence-tanger")
         self.assertTrue(pep["allow_undated_if_changed"])
         self.assertTrue(any(item["source_id"] == "sihamaroc-tanger-night" and item["enabled"] for item in tanger_sources))
+        annuaire = next(item for item in tanger_sources if item["source_id"] == "annuaire-gratuit-tanger-day")
+        self.assertTrue(annuaire["enabled"])
+        self.assertIsNone(annuaire["lineage_group"])
         self.assertTrue(tanger_sources)
         active_tanger_sources = [item for item in tanger_sources if item["enabled"]]
         self.assertTrue(active_tanger_sources)
@@ -724,6 +746,9 @@ class AtomicSourceConfigurationTests(unittest.TestCase):
         self.assertNotEqual(aidoctor.lineage_group, primary.lineage_group)
         pep = next(item for item in loaded if item.source_id == "pharmacie-en-permanence-tanger")
         self.assertTrue(pep.allow_undated_if_changed)
+        annuaire = next(item for item in loaded if item.source_id == "annuaire-gratuit-tanger-day")
+        self.assertTrue(annuaire.enabled)
+        self.assertIsNone(annuaire.lineage_group)
 
     def test_arabic_named_month_and_arabic_indic_digits_are_recognized(self):
         from pharmacie_garde.collectors.base import parse_schedule_date
@@ -752,6 +777,45 @@ class ExtendedCollectorTests(unittest.TestCase):
         self.assertEqual({item.duty_type for item in records}, {"day", "night"})
         self.assertEqual(len(records), 2)
         self.assertEqual(records[0].source_name, "pharmap.ma")
+
+    def test_annuaire_gratuit_tanger_uses_its_twelve_day_cards_and_23h_close(self):
+        src = source(
+            "annuaire-gratuit-tanger-day",
+            "www.annuaire-gratuit.ma",
+            "html",
+            reuse=False,
+            lineage_group=None,
+        )
+        cards = []
+        for index in range(1, 13):
+            cards.append(
+                f"""
+                <li class="ag_pharmacy_card ag-phc is-open">
+                  <a><h3 class="ag-phc-name">Pharmacie Annuaire Test {index}</h3></a>
+                  <div class="ag-pharmacy-details">
+                    <p>Garde de jour — ouvert jusqu'à 23h</p>
+                    <p>Téléphone: +2125391234{index:02d}</p>
+                  </div>
+                </li>
+                """
+            )
+        html = f"""<html><head><title>Pharmacie de garde Tanger {TODAY.day} {FR_MONTHS[TODAY.month - 1]} {TODAY.year}</title></head>
+        <body>
+          <h1>Pharmacies de garde à Tanger - {TODAY.day} {FR_MONTHS[TODAY.month - 1]} {TODAY.year}</h1>
+          <p>12 pharmacies de garde du Jour ouvertes aujourd'hui à Tanger.</p>
+          <p>0 ouvertes 24h/24. Garde de jour jusqu'à 23h.</p>
+          <ul class="ag_pharmacy_list">{''.join(cards)}</ul>
+        </body></html>"""
+        records = parse_schedule_html(html, src, TODAY)
+        self.assertEqual(len(records), 12)
+        self.assertEqual({item.duty_type for item in records}, {"day"})
+        self.assertTrue(all(
+            item.starts_at == datetime.combine(TODAY, time(9, 0), TZ).isoformat()
+            and item.ends_at == datetime.combine(TODAY, time(23, 0), TZ).isoformat()
+            for item in records
+        ))
+        self.assertTrue(all(item.address is None for item in records))
+        self.assertEqual(len({item.canonical_key for item in records}), 12)
 
     def test_pharmacie_en_permanence_zero_day_coverage_is_not_misclassified(self):
         src = source(
