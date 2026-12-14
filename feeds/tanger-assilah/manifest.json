@@ -3,12 +3,12 @@
     "assilah": "unavailable",
     "tanger": "available"
   },
-  "date": "2026-12-12",
-  "generated_at": "2026-12-12T20:33:54.224449+00:00",
+  "date": "2026-12-14",
+  "generated_at": "2026-12-14T16:27:53.542157+00:00",
   "latest_file": "latest.json",
   "schema_version": "1.0.0",
-  "sha256": "f9e7e61db72fb5801b3f980a1007b2d3efff2959078a7c1ce0deec06f3b51b09",
-  "size_bytes": 12136,
+  "sha256": "ea4c7d43dd88a5ae128d8923647701d84cf289ce409af96f63eb32c2cb07476f",
+  "size_bytes": 17545,
   "source_ids": [
     "aidoctor-tanger",
     "pharmacies-docteurs-tanger"
