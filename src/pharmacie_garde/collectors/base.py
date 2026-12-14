@@ -206,36 +206,79 @@ def parse_schedule_date(text: str) -> date | None:
 
 
 def source_schedule_date(soup: BeautifulSoup, source: SourceConfig, page_text: str) -> date | None:
-    """Resolve the schedule date using source-owned date semantics.
-
-    Pharmacies Docteurs renders a two-day guard interval in
-    ``p.pharmacy-city-period``. The first <time> is the local duty start date;
-    the second is the next-day end date. A separate trust-stamp <time> is an
-    update timestamp and must never be mistaken for the schedule date.
-    """
+    """Resolve the schedule date from source-owned schedule fields, never update stamps."""
     if source.source_id == "pharmacies-docteurs-tanger":
         period = soup.select_one("p.pharmacy-city-period")
         if period is None:
             raise ValueError("invalid duty period: missing .pharmacy-city-period")
-        times = period.find_all("time")
-        if len(times) != 2:
-            raise ValueError("invalid duty period: expected exactly two date <time> elements")
-        period_dates: list[date] = []
-        for node in times:
-            raw = str(node.get("datetime") or "").strip()
-            if not raw:
-                raise ValueError("invalid duty period: date <time> is missing datetime")
-            try:
-                period_dates.append(date.fromisoformat(raw[:10]))
-            except ValueError as exc:
-                raise ValueError("invalid duty period: date <time> has an invalid datetime") from exc
-        start_date, end_date = period_dates
-        if end_date != start_date + timedelta(days=1):
-            raise ValueError(
-                "invalid duty period: expected a one-day local interval "
-                f"(start={start_date.isoformat()}, end={end_date.isoformat()})"
-            )
-        return start_date
+        times = period.find_all("time", recursive=True)
+        if len(times) == 2:
+            # Older layout: an explicit start/end interval.
+            period_dates: list[date] = []
+            for node in times:
+                raw = str(node.get("datetime") or "").strip()
+                if not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", raw):
+                    raise ValueError("invalid duty period: date <time> must contain an ISO calendar date")
+                try:
+                    period_dates.append(date.fromisoformat(raw))
+                except ValueError as exc:
+                    raise ValueError("invalid duty period: date <time> has an invalid date") from exc
+            start_date, end_date = period_dates
+            if end_date != start_date + timedelta(days=1):
+                raise ValueError(
+                    "invalid duty period: expected a one-day local interval "
+                    f"(start={start_date.isoformat()}, end={end_date.isoformat()})"
+                )
+            return start_date
+
+        if len(times) != 1:
+            raise ValueError("invalid duty period: expected one schedule date or a two-date interval")
+        raw_date = str(times[0].get("datetime") or "").strip()
+        if not re.fullmatch(r"20\d{2}-\d{2}-\d{2}", raw_date):
+            raise ValueError("invalid duty period: schedule date must be an ISO calendar date")
+        try:
+            schedule_date = date.fromisoformat(raw_date)
+        except ValueError as exc:
+            raise ValueError("invalid duty period: schedule date is invalid") from exc
+
+        # New layout: the schedule date is separate from a timezone-aware
+        # trust/update stamp. Require both the date and a current-status signal.
+        trust_stamp = soup.select_one("span.pharmacy-city-trust-stamp")
+        trust_times = trust_stamp.find_all("time", recursive=True) if trust_stamp else []
+        if len(trust_times) != 1:
+            raise ValueError("invalid duty period: missing unique trust/update timestamp")
+        raw_updated = str(trust_times[0].get("datetime") or "").strip()
+        try:
+            updated_at = datetime.fromisoformat(raw_updated.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise ValueError("invalid duty period: update timestamp is invalid") from exc
+        if updated_at.tzinfo is None or updated_at.utcoffset() is None:
+            raise ValueError("invalid duty period: update timestamp must include an explicit timezone")
+        if updated_at.astimezone(TZ).date() != schedule_date:
+            raise ValueError("invalid duty period: update timestamp date differs from schedule date")
+
+        status = soup.select_one(".pharmacy-city-status")
+        status_text = status.get_text(" ", strip=True) if status else ""
+        if not re.search(r"(?i)garde\s+en\s+cours", status_text):
+            raise ValueError("invalid duty period: current guard status signal is missing")
+        cards = soup.select("div.pharmacies-grid.quartier-pharmacies.quartier-duty-pharmacies li.pharmacy-card")
+        if len(cards) < 3:
+            raise ValueError("invalid duty period: fewer than three semantic pharmacy duty cards")
+        valid_cards = 0
+        for card in cards:
+            heading = card.select_one("h4.pharmacy-name")
+            hours = card.select_one(".pharmacy-horaires")
+            if (
+                heading is not None
+                and heading.get_text(" ", strip=True)
+                and hours is not None
+                and ({"is-open", "is-closed"} & set(hours.get("class", [])))
+                and _duty_type(card.get_text(" ", strip=True)) in {"day", "night", "24h", "weekend"}
+            ):
+                valid_cards += 1
+        if valid_cards < 3:
+            raise ValueError("invalid duty period: fewer than three cards carry explicit duty classifications")
+        return schedule_date
     return parse_schedule_date(page_text[:12000])
 
 
@@ -370,7 +413,28 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date,
             if re.search(r"\b0\s*(?:ouvertes?\s*)?24\s*h\s*/?\s*24\b", page_text, re.I):
                 return
         try:
-            if source.source_id == "annuaire-gratuit-tanger-day" and duty == "day":
+            if source.source_id == "pharmacies-docteurs-tanger" and duty == "day":
+                explicit_window = re.search(
+                    r"(\d{1,2})\s*h\s*(\d{2})?\s*[–—-]\s*(\d{1,2})\s*h\s*(\d{2})?",
+                    text,
+                    re.I,
+                )
+                if explicit_window is None:
+                    raise ValueError("Pharmacies Docteurs day card is missing its explicit local time window")
+                sh, sm, eh, em = (
+                    int(explicit_window.group(1)),
+                    int(explicit_window.group(2) or 0),
+                    int(explicit_window.group(3)),
+                    int(explicit_window.group(4) or 0),
+                )
+                if not (0 <= sh <= 23 and 0 <= eh <= 23 and 0 <= sm <= 59 and 0 <= em <= 59):
+                    raise ValueError("Pharmacies Docteurs day card has an invalid local time window")
+                start_dt = datetime.combine(today, wall_time(sh, sm), TZ)
+                end_dt = datetime.combine(today, wall_time(eh, em), TZ)
+                if end_dt <= start_dt:
+                    raise ValueError("Pharmacies Docteurs day card has a reversed or overnight window")
+                start, end = start_dt.isoformat(), end_dt.isoformat()
+            elif source.source_id == "annuaire-gratuit-tanger-day" and duty == "day":
                 closing = re.search(
                     r"jusqu(?:['’]\s*)?[aà]\s*(\d{1,2})(?:\s*h\s*(\d{2})?)?",
                     text,

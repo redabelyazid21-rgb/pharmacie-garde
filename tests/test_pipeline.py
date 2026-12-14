@@ -13,7 +13,7 @@ import hashlib
 import json
 import tempfile
 import unittest
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -105,6 +105,18 @@ class NormalizationTests(unittest.TestCase):
     def test_roman_numeral_and_number_variant(self):
         self.assertEqual(normalize_name("Pharmacie Branes II"), normalize_name("Branes 2"))
 
+    def test_morocco_uses_utc_after_the_2026_legal_time_change(self):
+        from datetime import timezone
+
+        before_change = datetime(2026, 9, 19, 9, 0, tzinfo=TZ)
+        after_change = datetime(2026, 9, 20, 9, 0, tzinfo=TZ)
+        winter_guard = datetime(2026, 12, 14, 9, 0, tzinfo=TZ)
+
+        self.assertEqual(before_change.utcoffset(), timedelta(hours=1))
+        self.assertEqual(after_change.utcoffset(), timedelta(0))
+        self.assertEqual(winter_guard.utcoffset(), timedelta(0))
+        self.assertEqual(winter_guard.astimezone(timezone.utc).hour, 9)
+
     def test_moroccan_phone_formats_are_canonicalized(self):
         self.assertEqual(normalize_phone("05 39 94 69 10"), "+212539946910")
         self.assertEqual(normalize_phone("+212 539 94 69 10"), "+212539946910")
@@ -133,6 +145,70 @@ class CollectorTests(unittest.TestCase):
         src = source("stale", "stale.example", "tanger_24h")
         with self.assertRaisesRegex(ValueError, "stale or undated"):
             parse_schedule_html(_render_fixture("stale_source.html"), src, TODAY)
+
+    def test_pharmacies_docteurs_current_single_date_and_separate_update_stamp_parse(self):
+        from pharmacie_garde.collectors.base import parse_schedule_html
+
+        updated_at = datetime.combine(TODAY, time(13, 49, 20), timezone.utc).isoformat()
+        cards = []
+        for index, name in enumerate(("Pharmacie Al Faraj Rahrah", "Pharmacie Al Moustakbal", "Pharmacie Aouama Gharbia"), 1):
+            cards.append(
+                f"""<li class="pharmacy-card">
+                  <div class="pharmacy-name-block"><h4 class="pharmacy-name">{name}</h4></div>
+                  <div class="pharmacy-horaires is-open">Garde de Jour · 09h00 – 23h00</div>
+                  <div>Téléphone: 05 39 00 00 0{index}</div>
+                </li>"""
+            )
+        html = f"""<html><body>
+          <p class="pharmacy-city-period"><time datetime="{TODAY.isoformat()}">{_date_label(TODAY)}</time></p>
+          <span class="pharmacy-city-trust-stamp">Données modifiées le
+            <time datetime="{updated_at}">{updated_at}</time>
+          </span>
+          <div class="pharmacy-city-status">Garde en cours : 09h00 → 23h00</div>
+          <div class="pharmacies-grid quartier-pharmacies quartier-duty-pharmacies">
+            {''.join(cards)}
+          </div>
+        </body></html>"""
+        src = source(
+            "pharmacies-docteurs-tanger",
+            "pharmacies-docteurs.ma",
+            "html",
+            reuse=False,
+            lineage_group="pharmacies-docteurs.ma",
+        )
+
+        records = parse_schedule_html(html, src, TODAY)
+        self.assertEqual(len(records), 3)
+        self.assertTrue(all(record.duty_type == "day" for record in records))
+        self.assertTrue(all(record.starts_at == datetime.combine(TODAY, time(9, 0), TZ).isoformat() for record in records))
+        self.assertTrue(all(record.ends_at == datetime.combine(TODAY, time(23, 0), TZ).isoformat() for record in records))
+
+    def test_pharmacies_docteurs_rejects_update_stamp_from_another_day(self):
+        from pharmacie_garde.collectors.base import parse_schedule_html
+
+        yesterday_update = datetime.combine(TODAY - timedelta(days=1), time(12, 0), timezone.utc).isoformat()
+        cards = "".join(
+            f"""<li class="pharmacy-card">
+              <h4 class="pharmacy-name">Pharmacie Test {index}</h4>
+              <div class="pharmacy-horaires is-open">Garde de Jour · 09h00 – 23h00</div>
+            </li>"""
+            for index in range(1, 4)
+        )
+        html = f"""<html><body>
+          <p class="pharmacy-city-period"><time datetime="{TODAY.isoformat()}">{_date_label(TODAY)}</time></p>
+          <span class="pharmacy-city-trust-stamp"><time datetime="{yesterday_update}">{yesterday_update}</time></span>
+          <div class="pharmacy-city-status">Garde en cours : 09h00 → 23h00</div>
+          <div class="pharmacies-grid quartier-pharmacies quartier-duty-pharmacies">{cards}</div>
+        </body></html>"""
+        src = source(
+            "pharmacies-docteurs-tanger",
+            "pharmacies-docteurs.ma",
+            "html",
+            reuse=False,
+            lineage_group="pharmacies-docteurs.ma",
+        )
+        with self.assertRaisesRegex(ValueError, "update timestamp date differs from schedule date"):
+            parse_schedule_html(html, src, TODAY)
 
     def test_undated_live_source_requires_previous_day_diff_and_preserves_hash_evidence(self):
         from dataclasses import replace
@@ -405,6 +481,74 @@ class FusionTests(unittest.TestCase):
             "Pharmacie Salmoun", "+212601440335", "day", ai_end,
         )
         self.assertEqual(fuse_records([pd, ai], deterministic_profile=profile), [])
+
+    def test_deterministic_day_intersection_publishes_only_exact_common_window(self):
+        from dataclasses import replace
+        from datetime import datetime, time
+
+        profile = {
+            "enabled": True,
+            "city_slug": "tanger",
+            "source_ids": ["pharmacies-docteurs-tanger", "aidoctor-tanger"],
+            "expected_lineage_groups": ["pharmacies-docteurs.ma", "aidoctor.ma"],
+            "expected_domains": ["pharmacies-docteurs.ma", "aidoctor.ma"],
+            "allowed_duty_type_pair": ["24h", "day"],
+            "resolved_duty_type": "day",
+            "allow_same_duty_type_day_intersection": True,
+            "window_policy": "intersection",
+            "resolved_day_window": ["09:00", "21:00"],
+            "require_unique_one_to_one": True,
+            "require_current_collected_at": True,
+        }
+        starts = datetime.combine(TODAY, time(9, 0), TZ).isoformat()
+        pd_end = datetime.combine(TODAY, time(23, 0), TZ).isoformat()
+        aid_end = datetime.combine(TODAY, time(21, 0), TZ).isoformat()
+
+        def observation(source_id, domain, lineage, end, record_id):
+            return CollectedRecord(
+                city_slug="tanger",
+                pharmacy_name="Pharmacie Al Faraj Rahrah",
+                canonical_key=normalize_name("Pharmacie Al Faraj Rahrah"),
+                duty_type="day",
+                starts_at=starts,
+                ends_at=end,
+                collected_at=GENERATED,
+                source_id=source_id,
+                source_domain=domain,
+                source_url=f"https://{domain}/pharmacies-de-garde",
+                source_record_id=record_id,
+                phone="+212539377416",
+                source_name=domain,
+                lineage_group=lineage,
+                extraction_mode="factual_synthesis",
+            )
+
+        pd = observation(
+            "pharmacies-docteurs-tanger",
+            "pharmacies-docteurs.ma",
+            "pharmacies-docteurs.ma",
+            pd_end,
+            "pd-al-faraj",
+        )
+        ai = observation(
+            "aidoctor-tanger",
+            "aidoctor.ma",
+            "aidoctor.ma",
+            aid_end,
+            "ai-al-faraj",
+        )
+        entries = fuse_records([pd, ai], deterministic_profile=profile)
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0].duty_type, "day")
+        self.assertEqual(entries[0].starts_at, starts)
+        self.assertEqual(entries[0].ends_at, aid_end)
+        self.assertEqual(set(entries[0].lineage_groups), {"pharmacies-docteurs.ma", "aidoctor.ma"})
+
+        # A narrower or shifted overlap is not silently promoted to the canonical day window.
+        shifted = replace(ai, starts_at=datetime.combine(TODAY, time(10, 0), TZ).isoformat())
+        self.assertEqual(fuse_records([pd, shifted], deterministic_profile=profile), [])
+        shorter = replace(ai, ends_at=datetime.combine(TODAY, time(20, 0), TZ).isoformat())
+        self.assertEqual(fuse_records([pd, shorter], deterministic_profile=profile), [])
 
     def test_deterministic_name_anchor_allows_missing_but_not_conflicting_phone(self):
         from datetime import datetime, time

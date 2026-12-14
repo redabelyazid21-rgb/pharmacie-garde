@@ -57,7 +57,7 @@
       "lineage_group": "pharmacies-docteurs.ma",
       "republish_allowed": false,
       "permission_evidence_url": null,
-      "notes": "Enabled after resolving the page date from the source-owned p.pharmacy-city-period range. The first <time datetime> is the Morocco-local duty start date and the second must be exactly the following day; the separate pharmacy-city-trust-stamp update timestamp is ignored. Every extracted row still requires strict identity, phone, duty-type, date and window corroboration from a different lineage before publication."
+      "notes": "Enabled after resolving the current page layout: one ISO date in p.pharmacy-city-period plus a separate timezone-aware pharmacy-city-trust-stamp whose Casablanca calendar date must equal the schedule date; historical two-date one-day intervals remain supported. Current pages must also contain a current-guard status signal and at least three semantic duty cards. Day cards must carry their own explicit hours. Matching against AIDoctor is unique one-to-one and anchored by exact Moroccan phone plus distinctive name token or exact normalized name without phone conflict. Only the exact shared 09:00-21:00 window may be published when source day windows differ; 24h/day disagreements also resolve only to that same verified intersection. No source hours are widened."
     },
     {
       "source_id": "aidoctor-tanger",
@@ -304,6 +304,7 @@
         "day"
       ],
       "resolved_duty_type": "day",
+      "allow_same_duty_type_day_intersection": true,
       "window_policy": "intersection",
       "resolved_day_window": [
         "09:00",

@@ -35,7 +35,7 @@ jobs:
           python-version: "3.13"
 
       - name: Install bounded audit dependencies
-        run: python -m pip install --disable-pip-version-check "requests>=2.32,<3" "beautifulsoup4>=4.12,<5"
+        run: python -m pip install --disable-pip-version-check "requests>=2.32,<3" "beautifulsoup4>=4.12,<5" "tzdata==2026.6"
 
       - name: Probe Moroccan source pages from GitHub Actions
         run: python scripts/audit_candidate_sources.py

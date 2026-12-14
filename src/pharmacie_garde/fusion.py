@@ -133,9 +133,24 @@ def _resolve_deterministic_shift(
         return None
 
     if left.duty_type == right.duty_type:
-        if left_start != right_start or left_end != right_end:
-            return None
-        return left.duty_type, left_start.astimezone(TZ).isoformat(), left_end.astimezone(TZ).isoformat()
+        if left_start == right_start and left_end == right_end:
+            return left.duty_type, left_start.astimezone(TZ).isoformat(), left_end.astimezone(TZ).isoformat()
+        if left.duty_type == "day" and profile.get("allow_same_duty_type_day_intersection") is True:
+            overlap_start = max(left_start, right_start).astimezone(TZ)
+            overlap_end = min(left_end, right_end).astimezone(TZ)
+            day_window = profile.get("resolved_day_window", ["09:00", "21:00"])
+            if not isinstance(day_window, list) or len(day_window) != 2 or overlap_end <= overlap_start:
+                return None
+            try:
+                day_start = datetime.combine(left_date, wall_time.fromisoformat(day_window[0]), TZ)
+                day_end = datetime.combine(left_date, wall_time.fromisoformat(day_window[1]), TZ)
+            except (TypeError, ValueError):
+                return None
+            # Publish only the explicitly configured common daytime interval;
+            # never widen a source's hours to fit the other source.
+            if overlap_start == day_start and overlap_end == day_end:
+                return "day", overlap_start.isoformat(), overlap_end.isoformat()
+        return None
 
     allowed_pair = profile.get("allowed_duty_type_pair", ["24h", "day"])
     if set((left.duty_type, right.duty_type)) != {"24h", "day"}:
