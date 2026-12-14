@@ -4,10 +4,10 @@
     "tanger": "available"
   },
   "date": "2026-12-14",
-  "generated_at": "2026-12-14T16:28:11.254393+00:00",
+  "generated_at": "2026-12-14T20:29:39.932433+00:00",
   "latest_file": "latest.json",
   "schema_version": "1.0.0",
-  "sha256": "454c14db09e7382c9567efc86b82f0fe006514c26f4d9e8523f6fcabc2f1bf39",
+  "sha256": "630f982c67ec231e288ee36fae995706628cfb4b623684a296429924f3189e5f",
   "size_bytes": 17545,
   "source_ids": [
     "aidoctor-tanger",
