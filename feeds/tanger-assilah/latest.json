@@ -2,7 +2,7 @@
   "cities": {
     "assilah": {
       "city_slug": "assilah",
-      "date": "2026-12-14",
+      "date": "2026-12-15",
       "display_name": "Assilah",
       "entries": [],
       "source_tier": null,
@@ -12,12 +12,12 @@
     },
     "tanger": {
       "city_slug": "tanger",
-      "date": "2026-12-14",
+      "date": "2026-12-15",
       "display_name": "Tanger",
       "entries": [
         {
           "address": null,
-          "canonical_key": "ALFARAJRAHRAH",
+          "canonical_key": "ALHAMD",
           "city_slug": "tanger",
           "contact_warnings": [],
           "corroborated_by": [
@@ -25,22 +25,22 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
+          "ends_at": "2026-12-15T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
           "official_evidence": null,
-          "pharmacy_name": "Pharmacie Al Faraj Rahrah",
-          "phone": "+212539377416",
+          "pharmacy_name": "Pharmacie Al Hamd",
+          "phone": "+212539316133",
           "reviewed_by": null,
           "source_ids": [
             "aidoctor-tanger",
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "6308eb42ea122e9f545b07a1c23f8f9bc2f60284a14693ab2676abe2e823f84d",
-            "89bfd731d64229c45a47d78ea97c0b132e096abfdd3313ba9a14476e801f040f"
+            "12ba68d6f6521a3e39539f05a0d89032c8bd03039878099220945819ee85338a",
+            "8ae1fea053ba21ece531d2c815dee0cdac74c9f630acb470f2b51c0b19ed394c"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -51,12 +51,12 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
+          "starts_at": "2026-12-15T09:00:00+00:00",
+          "verified_at": "2026-12-15T20:26:36.662819+00:00"
         },
         {
           "address": null,
-          "canonical_key": "ALMUSTAKBAL",
+          "canonical_key": "ANAS",
           "city_slug": "tanger",
           "contact_warnings": [],
           "corroborated_by": [
@@ -64,22 +64,22 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
+          "ends_at": "2026-12-15T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
           "official_evidence": null,
-          "pharmacy_name": "Pharmacie Al Moustakbal",
-          "phone": "+212539313142",
+          "pharmacy_name": "Pharmacie Anas",
+          "phone": "+212531067917",
           "reviewed_by": null,
           "source_ids": [
             "aidoctor-tanger",
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "492906aa91982e0b291e7e37c1e6c5309225c6b56c46b0c6b2894345e455ee08",
-            "c37fd66a052e67326c1fd96cfe0b66bee9aa6248aea101f46c394ac9a2b342c6"
+            "5b8a601ded32d4b185563e99f3f0ab9889556b73b48e47b0a84a3841a733ca41",
+            "e9de9eab195119e66830f57d98d60162ba22cc3ea176e6b1a0f7fd99e92e3b5d"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -90,12 +90,12 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
+          "starts_at": "2026-12-15T09:00:00+00:00",
+          "verified_at": "2026-12-15T20:26:36.662819+00:00"
         },
         {
           "address": null,
-          "canonical_key": "AUAMAGHARBIA",
+          "canonical_key": "ALHSISSEN",
           "city_slug": "tanger",
           "contact_warnings": [],
           "corroborated_by": [
@@ -103,22 +103,22 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
+          "ends_at": "2026-12-15T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
           "official_evidence": null,
-          "pharmacy_name": "Pharmacie Aouama Gharbia",
-          "phone": "+212539956236",
+          "pharmacy_name": "Pharmacie El Hsissen",
+          "phone": "+212621529296",
           "reviewed_by": null,
           "source_ids": [
             "aidoctor-tanger",
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "6f9ab7f4dc242cda52b541dcb17069ebdeb836fe43299a85e84f6f6e778f0332",
-            "872abd9dfe76b85b9d8e64ed574f56c0652cda689fb9aceb8004e8c1ca79a0aa"
+            "6e674c337f0d3491ee88472f0fca16b28138285e6357e83d1d06503510c8c742",
+            "d17fddd57863e9ab26fb69d602b8ccfc1282cbb74170bfbc6a49b82f73636444"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -129,12 +129,12 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
+          "starts_at": "2026-12-15T09:00:00+00:00",
+          "verified_at": "2026-12-15T20:26:36.662819+00:00"
         },
         {
           "address": null,
-          "canonical_key": "BAITALMAKDISS",
+          "canonical_key": "JAMILA",
           "city_slug": "tanger",
           "contact_warnings": [],
           "corroborated_by": [
@@ -142,22 +142,22 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
+          "ends_at": "2026-12-15T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
           "official_evidence": null,
-          "pharmacy_name": "Pharmacie Bait Al Makdiss",
-          "phone": "+212539314011",
+          "pharmacy_name": "Pharmacie Jamila",
+          "phone": "+212539949676",
           "reviewed_by": null,
           "source_ids": [
             "aidoctor-tanger",
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "5134bbc9f90ab7588e6f53d71111b573b38290fb2329e26f858e5f5ad65bd6e7",
-            "fa99149755b53d23dce2a5d9c5162a9f679a893b19a160c9e9fa1582e4092db9"
+            "04f08d5a77306e814bf7de81dcf05976d83defc08c3a589b5fdb3a442084bc68",
+            "faad9e35406a530274cceabb2c6a1f56cdaa32b5a7e1448d86d63105de3ba70e"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -168,12 +168,12 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
+          "starts_at": "2026-12-15T09:00:00+00:00",
+          "verified_at": "2026-12-15T20:26:36.662819+00:00"
         },
         {
           "address": null,
-          "canonical_key": "BENAYAD",
+          "canonical_key": "NORAN",
           "city_slug": "tanger",
           "contact_warnings": [],
           "corroborated_by": [
@@ -181,22 +181,22 @@
             "pharmacies-docteurs.ma"
           ],
           "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
+          "ends_at": "2026-12-15T21:00:00+00:00",
           "lineage_groups": [
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
           "official_evidence": null,
-          "pharmacy_name": "Pharmacie Benayad",
-          "phone": "+212539342635",
+          "pharmacy_name": "Pharmacie Noran",
+          "phone": "+212539302874",
           "reviewed_by": null,
           "source_ids": [
             "aidoctor-tanger",
             "pharmacies-docteurs-tanger"
           ],
           "source_record_ids": [
-            "4176054528843bb7f306b2ab6f673e6558316a576c10f185bc2b49b0cea3f1bf",
-            "68ae8690ce165a88eed767377fc403c4d32de239692c60fb70e565fb0b739b2b"
+            "2361fd4d02fdc817dbe001a3a40dc6e74f3aa05fa5735ee5b55e5578299af264",
+            "ff839b4258b0cc0d21b7004c6258abd6ebeb77cc3f5eb54f742a42c51066fc15"
           ],
           "source_tier": "multi_source_synthesis",
           "source_urls": [
@@ -207,294 +207,21 @@
             "aidoctor.ma",
             "pharmacies-docteurs.ma"
           ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
-        },
-        {
-          "address": null,
-          "canonical_key": "BUARRAQUIA",
-          "city_slug": "tanger",
-          "contact_warnings": [],
-          "corroborated_by": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
-          "lineage_groups": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "official_evidence": null,
-          "pharmacy_name": "Pharmacie Bouarraquia",
-          "phone": "+212539375885",
-          "reviewed_by": null,
-          "source_ids": [
-            "aidoctor-tanger",
-            "pharmacies-docteurs-tanger"
-          ],
-          "source_record_ids": [
-            "ad0c2690fec934eda3b18b806b69a100e5d062c5f8281e7aa07c237e399351c6",
-            "f61b028d56381ad2dd5ddafaee38ef49ec147f8be69d211f6366a021bc3c1f2e"
-          ],
-          "source_tier": "multi_source_synthesis",
-          "source_urls": [
-            "https://aidoctor.ma/pharmacie-de-garde/tanger",
-            "https://pharmacies-docteurs.ma/pharmacie-de-garde-tanger/"
-          ],
-          "sources": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
-        },
-        {
-          "address": null,
-          "canonical_key": "HAYRAYHANE",
-          "city_slug": "tanger",
-          "contact_warnings": [],
-          "corroborated_by": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
-          "lineage_groups": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "official_evidence": null,
-          "pharmacy_name": "Pharmacie Hay Rayhane",
-          "phone": "+212539386416",
-          "reviewed_by": null,
-          "source_ids": [
-            "aidoctor-tanger",
-            "pharmacies-docteurs-tanger"
-          ],
-          "source_record_ids": [
-            "334c42c9380fbff1b6e0ed199cf927b0016c86678e8c39814d3ccff21e7d265e",
-            "d6eb814d0a7c6543bcbb445bd35eae38fedfd3d39f5bf85afdbbf708b8961e10"
-          ],
-          "source_tier": "multi_source_synthesis",
-          "source_urls": [
-            "https://aidoctor.ma/pharmacie-de-garde/tanger",
-            "https://pharmacies-docteurs.ma/pharmacie-de-garde-tanger/"
-          ],
-          "sources": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
-        },
-        {
-          "address": null,
-          "canonical_key": "IBNTACHFINE",
-          "city_slug": "tanger",
-          "contact_warnings": [],
-          "corroborated_by": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
-          "lineage_groups": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "official_evidence": null,
-          "pharmacy_name": "Pharmacie Ibn Tachfine",
-          "phone": "+212539946994",
-          "reviewed_by": null,
-          "source_ids": [
-            "aidoctor-tanger",
-            "pharmacies-docteurs-tanger"
-          ],
-          "source_record_ids": [
-            "a8710b32f0beac257e5601659d38df0ed1c50f1178f2ea07cfcf5233b78e1ec7",
-            "bb4d3e5ee20ba5eff219fbf36ec15f1034c191493aa2761cf3849c17f07dc024"
-          ],
-          "source_tier": "multi_source_synthesis",
-          "source_urls": [
-            "https://aidoctor.ma/pharmacie-de-garde/tanger",
-            "https://pharmacies-docteurs.ma/pharmacie-de-garde-tanger/"
-          ],
-          "sources": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
-        },
-        {
-          "address": null,
-          "canonical_key": "LASURCE",
-          "city_slug": "tanger",
-          "contact_warnings": [],
-          "corroborated_by": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
-          "lineage_groups": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "official_evidence": null,
-          "pharmacy_name": "Pharmacie La Source",
-          "phone": "+212539958247",
-          "reviewed_by": null,
-          "source_ids": [
-            "aidoctor-tanger",
-            "pharmacies-docteurs-tanger"
-          ],
-          "source_record_ids": [
-            "48056f0264d0a8f95300750b15654b771e068e043de39b6bc65bfe2c0a521ad7",
-            "a3e903dc0686467d6a7450ae0b91171f290a61712dcfbb598002e511f1ff60ae"
-          ],
-          "source_tier": "multi_source_synthesis",
-          "source_urls": [
-            "https://aidoctor.ma/pharmacie-de-garde/tanger",
-            "https://pharmacies-docteurs.ma/pharmacie-de-garde-tanger/"
-          ],
-          "sources": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
-        },
-        {
-          "address": null,
-          "canonical_key": "MASJIDMABRUKA",
-          "city_slug": "tanger",
-          "contact_warnings": [],
-          "corroborated_by": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
-          "lineage_groups": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "official_evidence": null,
-          "pharmacy_name": "Pharmacie Masjid Mabrouka",
-          "phone": "+212539952910",
-          "reviewed_by": null,
-          "source_ids": [
-            "aidoctor-tanger",
-            "pharmacies-docteurs-tanger"
-          ],
-          "source_record_ids": [
-            "79426c6d9c99cc93cb4e9b50f0d6bcbe46ff2a9b723f37c68e1688dc8f162f50",
-            "b2f49d14950a0f84bba031e0e994e73e2fd54cc9f9ee6b76cd2dadbeda6f3d64"
-          ],
-          "source_tier": "multi_source_synthesis",
-          "source_urls": [
-            "https://aidoctor.ma/pharmacie-de-garde/tanger",
-            "https://pharmacies-docteurs.ma/pharmacie-de-garde-tanger/"
-          ],
-          "sources": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
-        },
-        {
-          "address": null,
-          "canonical_key": "TAJEDDINE",
-          "city_slug": "tanger",
-          "contact_warnings": [],
-          "corroborated_by": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
-          "lineage_groups": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "official_evidence": null,
-          "pharmacy_name": "Pharmacie Taj Eddine",
-          "phone": "+212550113906",
-          "reviewed_by": null,
-          "source_ids": [
-            "aidoctor-tanger",
-            "pharmacies-docteurs-tanger"
-          ],
-          "source_record_ids": [
-            "76be05d4455595251d95925fded8df44d7c8d1925392f633ddd1655738222c0d",
-            "ebce1a44a2e04b35cfc3ad8c37776b455c31895b306848e9e432ee7edb52f7a5"
-          ],
-          "source_tier": "multi_source_synthesis",
-          "source_urls": [
-            "https://aidoctor.ma/pharmacie-de-garde/tanger",
-            "https://pharmacies-docteurs.ma/pharmacie-de-garde-tanger/"
-          ],
-          "sources": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
-        },
-        {
-          "address": null,
-          "canonical_key": "TUZANI",
-          "city_slug": "tanger",
-          "contact_warnings": [],
-          "corroborated_by": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "duty_type": "day",
-          "ends_at": "2026-12-14T21:00:00+00:00",
-          "lineage_groups": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "official_evidence": null,
-          "pharmacy_name": "Pharmacie Touzani",
-          "phone": "+212539360846",
-          "reviewed_by": null,
-          "source_ids": [
-            "aidoctor-tanger",
-            "pharmacies-docteurs-tanger"
-          ],
-          "source_record_ids": [
-            "975d2900990735829e8cf59bacc8c7093e539d36820af0072ad96d70da0a03ba",
-            "d2e37af70736a38c39ee22791967ab838139e346caccfe0d2bbc75328c708749"
-          ],
-          "source_tier": "multi_source_synthesis",
-          "source_urls": [
-            "https://aidoctor.ma/pharmacie-de-garde/tanger",
-            "https://pharmacies-docteurs.ma/pharmacie-de-garde-tanger/"
-          ],
-          "sources": [
-            "aidoctor.ma",
-            "pharmacies-docteurs.ma"
-          ],
-          "starts_at": "2026-12-14T09:00:00+00:00",
-          "verified_at": "2026-12-14T20:29:46.088418+00:00"
+          "starts_at": "2026-12-15T09:00:00+00:00",
+          "verified_at": "2026-12-15T20:26:36.662819+00:00"
         }
       ],
       "source_tier": "multi_source_synthesis",
       "status": "available",
       "unavailable_reason": null,
-      "verified_at": "2026-12-14T20:29:46.088418+00:00"
+      "verified_at": "2026-12-15T20:26:36.662819+00:00"
     }
   },
-  "date": "2026-12-14",
-  "generated_at": "2026-12-14T20:29:39.932433+00:00",
+  "date": "2026-12-15",
+  "generated_at": "2026-12-15T20:26:32.370574+00:00",
   "schema_version": "1.0.0",
   "service_notice": "Coverage note: no current 24h entries met the current verification threshold, and no continuous-weekend entries were verified. Their absence from this feed is not evidence that no 24h pharmacy exists. Call the pharmacy before travelling, especially at night. A duty listing is not real-time confirmation of opening or medicine stock.",
   "source_tier": "multi_source_synthesis",
   "timezone": "Africa/Casablanca",
-  "verified_at": "2026-12-14T20:29:46.088418+00:00"
+  "verified_at": "2026-12-15T20:26:36.662819+00:00"
 }
