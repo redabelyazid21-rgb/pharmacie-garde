@@ -10,7 +10,12 @@ on:
       - "tests/**"
       - "pyproject.toml"
   schedule:
+    # First morning attempt plus deterministic retries for late Moroccan sources.
     - cron: "35 7 * * *"
+    - cron: "30 8 * * *"
+    - cron: "0 10 * * *"
+    - cron: "30 11 * * *"
+    - cron: "0 13 * * *"
     - cron: "10 19 * * *"
   workflow_dispatch:
 
@@ -34,16 +39,70 @@ jobs:
           fetch-depth: 0
           persist-credentials: true
 
+      - name: Skip retries after a complete verified publication
+        id: freshness
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          from datetime import datetime
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+
+          feed_dir = Path("feeds/tanger-assilah")
+          should_run = True
+          reason = "No complete current-day publication is available."
+          try:
+              latest_bytes = (feed_dir / "latest.json").read_bytes()
+              latest = json.loads(latest_bytes)
+              manifest = json.loads((feed_dir / "manifest.json").read_text(encoding="utf-8"))
+              today = datetime.now(ZoneInfo("Africa/Casablanca")).date().isoformat()
+              entries = latest.get("cities", {}).get("tanger", {}).get("entries", [])
+              valid = (
+                  latest.get("date") == today
+                  and manifest.get("date") == today
+                  and latest.get("cities", {}).get("tanger", {}).get("date") == today
+                  and latest.get("cities", {}).get("tanger", {}).get("status") == "available"
+                  and manifest.get("status") == "available"
+                  and manifest.get("city_status", {}).get("tanger") == "available"
+                  and isinstance(entries, list)
+                  and len(entries) >= 3
+                  and manifest.get("latest_file") == "latest.json"
+                  and manifest.get("size_bytes") == len(latest_bytes)
+                  and manifest.get("sha256") == hashlib.sha256(latest_bytes).hexdigest()
+              )
+              if valid:
+                  should_run = False
+                  reason = f"A verified Tanger publication for {today} already contains {len(entries)} entries."
+          except (OSError, ValueError, TypeError, AttributeError) as exc:
+              reason = f"Publication metadata is incomplete or invalid; running full validation: {exc}"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"should_run={'true' if should_run else 'false'}\n")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(f"### Retry decision\n{reason}\n")
+          print(reason)
+          PY
+
       - name: Set up Python
+        if: steps.freshness.outputs.should_run == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
           cache: pip
 
       - name: Install feed producer
+        if: steps.freshness.outputs.should_run == 'true'
         run: python -m pip install --disable-pip-version-check --editable .
 
+      - name: Run producer parser and pipeline unit tests
+        if: steps.freshness.outputs.should_run == 'true'
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
       - name: Verify CLI resolves checkout configuration
+        if: steps.freshness.outputs.should_run == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -62,9 +121,11 @@ jobs:
           PY
 
       - name: Collect, resolve, validate and safely publish
+        if: steps.freshness.outputs.should_run == 'true'
         run: python -m pharmacie_garde sync
 
       - name: Require a feed generated for today's Casablanca date
+        if: steps.freshness.outputs.should_run == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -90,9 +151,11 @@ jobs:
           PY
 
       - name: Verify feed and manifest integrity
+        if: steps.freshness.outputs.should_run == 'true'
         run: python -m pharmacie_garde verify
 
       - name: Commit only changed structured feed JSON
+        if: steps.freshness.outputs.should_run == 'true'
         shell: bash
         run: |
           set -euo pipefail

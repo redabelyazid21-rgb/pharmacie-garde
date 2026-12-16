@@ -356,6 +356,23 @@ def parse_schedule_html(html: str, source: SourceConfig, today: date,
         raise ValueError(
             f"stale or undated source: page date={dated!s}; expected Morocco date={today.isoformat()}"
         )
+
+    # Pharmacie En Permanence currently renders a server-side empty-state page
+    # when no duty roster has been published. Treat this as an explicit source
+    # state, not a successful zero-row parse: it must be visible in collector
+    # diagnostics and must never be confused with a current, verified roster.
+    if source.source_id == "pharmacie-en-permanence-tanger":
+        empty_state_patterns = (
+            r"aucune garde affich[eé]e actuellement",
+            r"aucune pharmacie de garde disponible",
+            r"aucune pharmacie de garde n['’]est signal[eé]e",
+        )
+        if any(re.search(pattern, page_text, re.IGNORECASE) for pattern in empty_state_patterns):
+            raise ValueError(
+                "source explicitly reports no current duty roster (server-rendered empty state); "
+                "no current pharmacy entries are available to extract"
+            )
+
     baseline_names = {normalize_name(name) for name in (previous_pharmacy_names or set()) if name}
     if undated:
         if not source.allow_undated_if_changed:
